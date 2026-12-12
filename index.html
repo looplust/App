@@ -92,11 +92,11 @@
       <h3 class="text-lg font-bold text-slate-900 mb-2">Wandeling verwijderen?</h3>
       <p id="confirmModalText" class="text-sm text-slate-600 mb-6">Weet je zeker dat je deze wandeling van de kaart wilt verwijderen?</p>
       <div class="flex justify-end gap-3">
-        <button id="cancelDeleteBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-          Annuleren
-        </button>
-        <button id="confirmDeleteBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition">
-          Verwijderen
+        <button id="toggleAdminBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span id="toggleAdminText">+ Wandeling toevoegen</span>
         </button>
       </div>
     </div>
@@ -246,35 +246,46 @@
 
           <div>
             <label for="fieldTitle" class="block text-xs font-semibold text-slate-700 mb-1">Titel van de wandeling *</label>
-            <input id="fieldTitle" type="text" required placeholder="Bijv. Kootwijkerzand & Boswachterij" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <input id="fieldTitle" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
 
-          <!-- Coördinaten -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label for="fieldLat" class="block text-xs font-semibold text-slate-700 mb-1">Breedtegraad (Lat) *</label>
-              <input id="fieldLat" type="number" step="any" required placeholder="52.1852" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <!-- Locatie zoeken of op kaart klikken -->
+          <div class="p-3 rounded-xl bg-brand-50/70 border border-brand-200/80 flex flex-col gap-2">
+            <label for="locationSearchInput" class="block text-xs font-semibold text-brand-800">Startlocatie kiezen *</label>
+            <div class="flex gap-1.5">
+              <input id="locationSearchInput" type="text" aria-label="Zoek plaats of startpunt" class="flex-1 px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button id="locationSearchBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition">
+                Zoek plek
+              </button>
             </div>
-            <div>
-              <label for="fieldLng" class="block text-xs font-semibold text-slate-700 mb-1">Lengtegraad (Lng) *</label>
-              <input id="fieldLng" type="number" step="any" required placeholder="5.7641" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <p class="text-[11px] text-brand-700">Zoek een plaatsnaam/adres of klik direct op de kaart om de pin te plaatsen.</p>
+
+            <!-- Coördinaten -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label for="fieldLat" class="block text-[11px] font-medium text-slate-600 mb-0.5">Breedtegraad (Lat) *</label>
+                <input id="fieldLat" type="number" step="any" required class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+              <div>
+                <label for="fieldLng" class="block text-[11px] font-medium text-slate-600 mb-0.5">Lengtegraad (Lng) *</label>
+                <input id="fieldLng" type="number" step="any" required class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
             </div>
           </div>
-          <p class="text-[11px] text-slate-500 -mt-2">Tip: Klik direct op de kaart om deze coördinaten automatisch in te vullen.</p>
 
           <!-- Afstand, Duur, Terrein -->
           <div class="grid grid-cols-3 gap-2">
             <div>
               <label for="fieldDistance" class="block text-xs font-semibold text-slate-700 mb-1">Afstand (km) *</label>
-              <input id="fieldDistance" type="number" step="0.1" min="0.1" required placeholder="12.5" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input id="fieldDistance" type="number" step="0.1" min="0.1" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
             <div>
               <label for="fieldDuration" class="block text-xs font-semibold text-slate-700 mb-1">Duur</label>
-              <input id="fieldDuration" type="text" placeholder="2u 45m" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input id="fieldDuration" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
             <div>
               <label for="fieldTerrain" class="block text-xs font-semibold text-slate-700 mb-1">Omgeving</label>
-              <input id="fieldTerrain" type="text" placeholder="Bos & heide" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input id="fieldTerrain" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
           </div>
 
@@ -284,18 +295,18 @@
           </div>
 
           <div>
-            <label for="fieldSummary" class="block text-xs font-semibold text-slate-700 mb-1">Route-informatie & ervaring</label>
-            <textarea id="fieldSummary" rows="3" placeholder="Beschrijf de route, horeca onderweg, ondergrond of leuke highlights..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            <label for="fieldSummary" class="block text-xs font-semibold text-slate-700 mb-1">Omschrijving van de wandeling</label>
+            <textarea id="fieldSummary" rows="4" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
           </div>
 
           <div>
-            <label for="fieldRouteUrl" class="block text-xs font-semibold text-slate-700 mb-1">Link naar uitgebreide route-info (URL)</label>
-            <input id="fieldRouteUrl" type="url" placeholder="https://kooplust.eu/wandelingen/..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <label for="fieldRouteUrl" class="block text-xs font-semibold text-slate-700 mb-1">Link naar route-info (URL)</label>
+            <input id="fieldRouteUrl" type="url" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
 
           <div>
-            <label for="fieldYoutubeUrl" class="block text-xs font-semibold text-slate-700 mb-1">YouTube-vlog URL (optioneel)</label>
-            <input id="fieldYoutubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <label for="fieldYoutubeUrl" class="block text-xs font-semibold text-slate-700 mb-1">YouTube-video / vlog link (optioneel)</label>
+            <input id="fieldYoutubeUrl" type="url" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
 
           <div class="pt-2 flex items-center gap-2.5">
@@ -314,7 +325,7 @@
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <!-- Applicatielogica + Optionele Cloud-synchronisatie -->
+  <!-- Applicatielogica + Cloud-synchronisatie -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -328,68 +339,14 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
-    // 1. VOORBEELDWANDELINGEN (Direct zichtbaar in demo-modus of bij lege DB)
-    // =========================================================================
-    const DEMO_WALKS = [
-      {
-        id: "veluwe-kootwijkerzand-14km",
-        title: "Kootwijkerzand & Radio Kootwijk",
-        startCoords: [52.1834, 5.7691],
-        distanceKm: 14.2,
-        duration: "3u 15m",
-        terrain: "Zandverstuiving & bos",
-        walkedDate: "2026-10-18",
-        summary: "Prachtige afwisselende wandeling over de grootste levende zandverstuiving van West-Europa, langs het iconische gebouw van Radio Kootwijk en door stille dennenbossen. Tip: neem voldoende water mee voor het open zandstuk!",
-        routeUrl: "https://kooplust.eu",
-        youtubeUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
-      },
-      {
-        id: "posbank-veluwezoom-11km",
-        title: "Heuvels & Heide van de Posbank",
-        startCoords: [52.0294, 6.0218],
-        distanceKm: 11.4,
-        duration: "2u 45m",
-        terrain: "Heuvelachtig & heide",
-        walkedDate: "2026-09-06",
-        summary: "Flink klimmen en dalen over de glooiende heidevelden van Nationaal Park Veluwezoom. Onderweg heb je schitterende vergezichten over de IJsselvallei en kun je pauzeren bij het paviljoen.",
-        routeUrl: "https://kooplust.eu",
-        youtubeUrl: ""
-      },
-      {
-        id: "schoorlse-duinen-8km",
-        title: "Klimduin & Schoorlse Duinen",
-        startCoords: [52.7024, 4.6946],
-        distanceKm: 8.6,
-        duration: "2u 10m",
-        terrain: "Duinen & kustbos",
-        walkedDate: "2026-08-22",
-        summary: "Vanaf het bezoekerscentrum dwars door de hoogste en breedste duinen van Nederland richting het strand en via beschutte bospaden weer terug.",
-        routeUrl: "https://kooplust.eu",
-        youtubeUrl: "https://www.youtube.com/watch?v=ScMzIvxBSi4"
-      },
-      {
-        id: "amersfoort-stad-groen-5km",
-        title: "Stadswandeling & Landgoed Birkhoven",
-        startCoords: [52.1551, 5.3872],
-        distanceKm: 5.4,
-        duration: "1u 20m",
-        terrain: "Stad & parkbos",
-        walkedDate: "2026-11-12",
-        summary: "Korte, toegankelijke wandeling langs de Koppelpoort, de oude stadsmuren en een rustig groen rondje door het aangrenzende bosgebied.",
-        routeUrl: "https://kooplust.eu",
-        youtubeUrl: ""
-      }
-    ];
-
-    // =========================================================================
-    // 2. APPLICATIESTATUS
+    // 1. APPLICATIESTATUS (Begint schoon op 0 wandelingen)
     // =========================================================================
     let walks = [];
     let selectedWalkId = null;
     let isAdminMode = false;
     let pendingDeleteId = null;
 
-    // Cloud-opslag status (optioneel, valt automatisch terug op in-memory)
+    // Cloud-opslag status
     let useCloudStorage = false;
     let db = null;
     let auth = null;
@@ -615,20 +572,39 @@
       const walk = walks.find((w) => w.id === selectedWalkId);
 
       if (!walk) {
+        const hasAnyWalks = walks.length > 0;
         container.innerHTML = `
-          <div class="my-auto text-center py-8 px-4">
+          <div class="my-auto text-center py-8 px-4 flex flex-col items-center">
             <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
               <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </div>
-            <h2 class="text-base font-bold text-slate-900 mb-1">Kies een startpunt op de kaart</h2>
-            <p class="text-sm text-slate-500 leading-relaxed">
-              Klik op een van de startpunten op de kaart om de wandelinformatie, routelink en een eventuele YouTube-vlog te bekijken.
+            <h2 class="text-base font-bold text-slate-900 mb-1">
+              ${hasAnyWalks ? "Kies een startpunt op de kaart" : "Nog geen wandelingen vastgepind"}
+            </h2>
+            <p class="text-sm text-slate-500 leading-relaxed mb-5">
+              ${hasAnyWalks
+                ? "Klik op een van de startpunten op de kaart om de wandelinformatie, routelink en een eventuele YouTube-vlog te bekijken."
+                : "Begin helemaal vanaf 0 en voeg je eerste gelopen wandeling toe met startlocatie, omschrijving, routelink en YouTube-video."}
             </p>
+            <button id="emptyStateAddBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Eerste wandeling toevoegen</span>
+            </button>
           </div>
         `;
+
+        const emptyAddBtn = document.getElementById("emptyStateAddBtn");
+        if (emptyAddBtn) {
+          emptyAddBtn.addEventListener("click", () => {
+            setAdminMode(true);
+            openFormForNew();
+          });
+        }
         return;
       }
 
@@ -720,7 +696,9 @@
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="text-center py-10 px-4 text-sm text-slate-500">
-            Geen wandelingen gevonden met de huidige zoek- of filterinstellingen.
+            ${walks.length === 0
+              ? "Er zijn nog geen wandelingen toegevoegd. Klik op '+ Wandeling toevoegen' om te starten."
+              : "Geen wandelingen gevonden met de huidige zoek- of filterinstellingen."}
           </div>
         `;
         return;
@@ -779,14 +757,14 @@
         banner.classList.remove("hidden");
         tabFormBtn.classList.remove("hidden");
         toggleText.textContent = "Beheer sluiten";
-        toggleBtn.classList.remove("bg-slate-100", "text-slate-800");
-        toggleBtn.classList.add("bg-brand-600", "text-white");
+        toggleBtn.classList.remove("bg-brand-600", "text-white");
+        toggleBtn.classList.add("bg-slate-800", "text-white");
       } else {
         banner.classList.add("hidden");
         tabFormBtn.classList.add("hidden");
-        toggleText.textContent = "Beheermodus";
-        toggleBtn.classList.add("bg-slate-100", "text-slate-800");
-        toggleBtn.classList.remove("bg-brand-600", "text-white");
+        toggleText.textContent = "+ Wandeling toevoegen";
+        toggleBtn.classList.remove("bg-slate-800");
+        toggleBtn.classList.add("bg-brand-600", "text-white");
         removeDraftPin();
         switchTab("details");
       }
@@ -818,6 +796,7 @@
       document.getElementById("formHeading").textContent = "Nieuwe wandeling vastpinnen";
       document.getElementById("fieldId").value = "";
       document.getElementById("fieldTitle").value = "";
+      document.getElementById("locationSearchInput").value = "";
       document.getElementById("fieldLat").value = lat !== null ? lat.toFixed(5) : "";
       document.getElementById("fieldLng").value = lng !== null ? lng.toFixed(5) : "";
       document.getElementById("fieldDistance").value = "";
@@ -825,7 +804,7 @@
       document.getElementById("fieldTerrain").value = "";
       document.getElementById("fieldDate").value = new Date().toISOString().slice(0, 10);
       document.getElementById("fieldSummary").value = "";
-      document.getElementById("fieldRouteUrl").value = "https://kooplust.eu";
+      document.getElementById("fieldRouteUrl").value = "";
       document.getElementById("fieldYoutubeUrl").value = "";
       document.getElementById("deleteWalkBtn").classList.add("hidden");
 
@@ -839,6 +818,7 @@
       document.getElementById("formHeading").textContent = "Wandeling bewerken";
       document.getElementById("fieldId").value = walk.id;
       document.getElementById("fieldTitle").value = walk.title || "";
+      document.getElementById("locationSearchInput").value = "";
       document.getElementById("fieldLat").value = walk.startCoords?.[0] ?? "";
       document.getElementById("fieldLng").value = walk.startCoords?.[1] ?? "";
       document.getElementById("fieldDistance").value = walk.distanceKm ?? "";
@@ -855,6 +835,60 @@
       }
       switchTab("form");
     }
+
+    // Locatie opzoeken via PDOK Locatieserver (gratis Nederlandse geocoder)
+    async function searchStartLocation() {
+      const query = document.getElementById("locationSearchInput").value.trim();
+      if (!query) {
+        showToast("Typ eerst een plaatsnaam, bosgebied of adres.", "info");
+        return;
+      }
+
+      try {
+        const res = await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=${encodeURIComponent(query)}&rows=1`);
+        const data = await res.json();
+        const docItem = data?.response?.docs?.[0];
+
+        if (docItem && docItem.centroide_ll) {
+          // Format: POINT(lng lat)
+          const match = docItem.centroide_ll.match(/POINT\(([0-9.-]+)\s+([0-9.-]+)\)/);
+          if (match) {
+            const lng = parseFloat(match[1]);
+            const lat = parseFloat(match[2]);
+            document.getElementById("fieldLat").value = lat.toFixed(5);
+            document.getElementById("fieldLng").value = lng.toFixed(5);
+            updateDraftPin(lat, lng);
+            map.setView([lat, lng], 14);
+            showToast(`Locatie gevonden: ${docItem.weergavenaam}`, "success");
+            return;
+          }
+        }
+        showToast("Geen exacte locatie gevonden. Klik eventueel direct op de kaart.", "error");
+      } catch (err) {
+        console.error(err);
+        showToast("Zoeken mislukt. Klik op de kaart om het startpunt aan te wijzen.", "error");
+      }
+    }
+
+    document.getElementById("locationSearchBtn").addEventListener("click", searchStartLocation);
+    document.getElementById("locationSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchStartLocation();
+      }
+    });
+
+    // Handmatige invoer van lat/lng werkt de preview-pin direct bij
+    ["fieldLat", "fieldLng"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => {
+        const lat = parseFloat(document.getElementById("fieldLat").value);
+        const lng = parseFloat(document.getElementById("fieldLng").value);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          updateDraftPin(lat, lng);
+          map.panTo([lat, lng]);
+        }
+      });
+    });
 
     // Kaartklik in beheermodus vult startpunt in
     map.on("click", (e) => {
@@ -992,12 +1026,15 @@
     // 9. EVENT LISTENERS VOOR UI CONTROLS
     // =========================================================================
     document.getElementById("toggleAdminBtn").addEventListener("click", () => {
-      setAdminMode(!isAdminMode);
+      const nextState = !isAdminMode;
+      setAdminMode(nextState);
+      if (nextState) {
+        openFormForNew();
+      }
     });
 
     document.getElementById("newWalkBtn").addEventListener("click", () => {
-      const center = map.getCenter();
-      openFormForNew(center.lat, center.lng);
+      openFormForNew();
     });
 
     document.getElementById("cancelFormBtn").addEventListener("click", () => {
@@ -1062,15 +1099,7 @@
           const walksCol = collection(db, "artifacts", appId, "public", "data", "walks");
           onSnapshot(
             walksCol,
-            async (snapshot) => {
-              if (snapshot.empty && walks.length === 0) {
-                // Vul eenmalig met voorbeeldwandelingen als de database nog helemaal leeg is
-                for (const demo of DEMO_WALKS) {
-                  await saveWalk(demo);
-                }
-                return;
-              }
-
+            (snapshot) => {
               walks = snapshot.docs.map((d) => ({
                 ...d.data(),
                 id: d.id
@@ -1087,32 +1116,32 @@
             },
             (err) => {
               console.error("Fout bij ophalen wandelingen:", err);
-              showToast("Kon live data niet laden; demo-modus geactiveerd.", "error");
-              activateDemoFallback();
+              showToast("Kon live data niet laden; lokale sessie geactiveerd.", "error");
+              activateEmptyLocalState();
             }
           );
           return;
         }
       } catch (err) {
-        console.warn("Geen externe cloudconfiguratie gevonden, start in demo-modus:", err);
+        console.warn("Geen externe cloudconfiguratie gevonden, start schoon:", err);
       }
 
-      activateDemoFallback();
+      activateEmptyLocalState();
     }
 
-    function activateDemoFallback() {
+    function activateEmptyLocalState() {
       useCloudStorage = false;
       const badge = document.getElementById("storageBadge");
       const badgeText = document.getElementById("storageBadgeText");
-      badge.className = "inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-earth-100 text-earth-600 border border-earth-500/20";
-      badge.querySelector("span").className = "w-2 h-2 rounded-full bg-earth-500";
-      badgeText.textContent = "Interactieve demo";
+      badge.className = "inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200";
+      badge.querySelector("span").className = "w-2 h-2 rounded-full bg-brand-600";
+      badgeText.textContent = "Klaar voor gebruik";
 
-      walks = [...DEMO_WALKS];
-      if (walks.length > 0) {
-        selectWalk(walks[0].id, false);
-        fitMapToAllWalks();
-      }
+      walks = [];
+      selectedWalkId = null;
+      renderMapMarkers();
+      renderWalkDetails();
+      renderWalkList();
     }
 
     initApp();
