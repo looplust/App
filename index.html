@@ -1,1188 +1,459 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wandelkaart – Looplust.eu</title>
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Font: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <!-- Leaflet CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#f2f7f4',
-              100: '#dfece4',
-              200: '#c0d9ca',
-              500: '#2d6a4f',
-              600: '#1e5631',
-              700: '#164225',
-              800: '#10311c',
-            },
-            earth: {
-              50: '#faf8f5',
-              100: '#f2ede4',
-              500: '#b07d4f',
-              600: '#936339',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    /* Zorg dat Leaflet kaart en controls netjes schalen */
-    #map {
-      width: 100%;
-      height: 100%;
-      min-height: 460px;
-      z-index: 10;
-      background-color: #e8efe9;
-    }
-    .leaflet-tile-container img {
-      max-width: none !important;
-    }
-    .leaflet-popup-content-wrapper {
-      border-radius: 12px;
-      font-family: 'Inter', sans-serif;
-    }
-    /* Custom scrollbar voor zijpaneel */
-    .custom-scroll::-webkit-scrollbar {
-      width: 6px;
-    }
-    .custom-scroll::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background-color: rgba(156, 163, 175, 0.5);
-      border-radius: 9999px;
-    }
-    /* Custom pulsing pin voor nieuw te plaatsen startpunt */
-    .pin-pulse {
-      animation: pulseRing 1.6s infinite;
-    }
-    @keyframes pulseRing {
-      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(30, 86, 49, 0.7); }
-      70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(30, 86, 49, 0); }
-      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(30, 86, 49, 0); }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wandelkaart – Looplust.eu</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+:root{--g:#1e5631;--g2:#164225;--gl:#e7f0ea;--bd:#e2e8f0;--mu:#64748b;--red:#dc2626}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{height:100dvh;display:flex;flex-direction:column;background:#faf8f5;color:#1e293b;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--bd);padding:.6rem 1rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+h1{font-size:1.15rem;margin:0 .4rem 0 0}
+h2{font-size:1.2rem;margin:0}
+h3{margin:.8rem 0 .2rem;font-size:.85rem;color:var(--mu)}
+button,input,select,textarea{font:inherit}
+input,select,textarea{width:100%;border:1px solid var(--bd);border-radius:.65rem;padding:.45rem .7rem;background:#fff}
+input[type=checkbox]{width:auto}
+:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.btn{display:inline-block;border:1px solid var(--bd);background:#fff;color:inherit;border-radius:.65rem;padding:.45rem .8rem;cursor:pointer;font-weight:600;text-decoration:none;text-align:center}
+.btn:hover{background:#f1f5f9}
+.pri{background:var(--g);border-color:var(--g);color:#fff}.pri:hover{background:var(--g2)}
+.dng{color:var(--red);background:#fef2f2;border-color:#fecaca}
+.row{display:flex;gap:.5rem;align-items:center;justify-content:space-between}
+.bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;width:100%}
+.bar input[type=search]{flex:1;min-width:180px}.bar select{width:auto}
+.badge{font-size:.75rem;font-weight:600;padding:.2rem .7rem;border-radius:99px;border:1px solid;text-decoration:none}
+.ok{background:var(--gl);color:var(--g);border-color:#c0d9ca}
+.warn{background:#fffbeb;color:#92400e;border-color:#fde68a}
+#adminBar{background:var(--g2);color:#fff;padding:.5rem 1rem;font-size:.85rem;flex-wrap:wrap}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 380px;gap:1rem;padding:1rem}
+#map{min-height:0;border:1px solid var(--bd);border-radius:1rem;background:#e8efe9}
+aside{background:#fff;border:1px solid var(--bd);border-radius:1rem;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tabs{display:flex;gap:.25rem;padding:.4rem .4rem 0;border-bottom:1px solid var(--bd);background:#f8fafc}
+.tabs button{flex:1;border:0;border-bottom:2px solid transparent;background:none;padding:.55rem;cursor:pointer;font-weight:600;color:var(--mu)}
+.tabs .on{border-color:var(--g);color:var(--g);background:#fff}
+.pane{padding:1rem;overflow:auto;flex:1;min-height:0}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0}
+.chips span{background:var(--gl);color:var(--g2);border-radius:99px;padding:.15rem .65rem;font-size:.8rem;font-weight:600}
+.sum{white-space:pre-line;color:#475569}
+.acts{display:grid;gap:.5rem;margin:.8rem 0}
+.vid{position:relative;padding-top:56.25%;border-radius:.75rem;overflow:hidden;background:#0f172a;margin:.4rem 0}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mu{color:var(--mu);font-size:.8rem}
+.empty{text-align:center;padding:2rem 1rem;color:var(--mu)}.empty h2{color:#1e293b;margin-bottom:.3rem}
+.item{display:block;width:100%;text-align:left;border:1px solid var(--bd);background:#fff;border-radius:.75rem;padding:.7rem;margin-bottom:.5rem;cursor:pointer}
+.item:hover,.item.on{border-color:var(--g);background:#f2f7f4}
+.fm label{display:block;font-size:.8rem;font-weight:600;margin:.55rem 0 .2rem}
+.g2,.g3{display:grid;gap:.5rem}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+dialog{border:1px solid var(--bd);border-radius:1rem;padding:1.25rem;max-width:26rem;width:calc(100% - 2rem)}
+dialog::backdrop{background:#0f172a80}
+dialog label{display:block;margin:.6rem 0;font-weight:600;font-size:.85rem}
+dialog .row{justify-content:flex-end;margin-top:1rem}
+.err{color:var(--red);min-height:1.2em;font-size:.85rem;margin:.3rem 0 0}
+#toasts{position:fixed;right:1rem;bottom:1rem;display:flex;flex-direction:column;gap:.5rem;z-index:2000;max-width:22rem}
+.toast{padding:.6rem 1rem;border-radius:.75rem;color:#fff;background:#1e293b;box-shadow:0 4px 12px #0003;font-weight:600;font-size:.85rem}
+.toast.success{background:var(--g2)}.toast.error{background:var(--red)}
+.draft{width:20px;height:20px;border-radius:50%;background:var(--g);border:2px solid #fff}
+@media(prefers-reduced-motion:no-preference){.draft{animation:p 1.6s infinite}}
+@keyframes p{0%{box-shadow:0 0 0 0 #1e5631b3}70%{box-shadow:0 0 0 12px #1e563100}}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:42% 1fr;padding:.6rem}}
+</style>
 </head>
-<body class="bg-earth-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
-
-  <!-- Toast / Meldingenbalk (vervangt alert/confirm) -->
-  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
-
-  <!-- Bevestigingsmodal voor verwijderen -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-100">
-      <h3 class="text-lg font-bold text-slate-900 mb-2">Wandeling verwijderen?</h3>
-      <p id="confirmModalText" class="text-sm text-slate-600 mb-6">Weet je zeker dat je deze wandeling van de kaart wilt verwijderen?</p>
-      <div class="flex justify-end gap-3">
-        <button id="cancelDeleteBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-          Annuleren
-        </button>
-        <button id="confirmDeleteBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition">
-          Ja, verwijderen
-        </button>
-      </div>
-    </div>
+<body>
+<header>
+  <h1>🥾 Wandelkaart</h1>
+  <a class="badge ok" href="https://looplust.eu" target="_blank" rel="noopener">looplust.eu</a>
+  <span class="badge warn" id="badge">Laden…</span>
+  <span style="flex:1"></span>
+  <button class="btn pri" id="addBtn" hidden>+ Wandeling</button>
+  <button class="btn" id="adminBtn">Beheer</button>
+  <div class="bar">
+    <input type="search" id="q" aria-label="Zoek wandelingen" placeholder="Zoek op titel, omgeving of omschrijving…">
+    <select id="dist" aria-label="Filter op afstand">
+      <option value="all">Alle afstanden</option><option value="short">Kort (&lt; 7 km)</option>
+      <option value="medium">Middel (7–14 km)</option><option value="long">Lang (&gt; 14 km)</option>
+    </select>
+    <label><input type="checkbox" id="vlog"> Met vlog</label>
+    <button class="btn" id="fitBtn">Toon alle (<span id="cnt">0</span>)</button>
   </div>
+</header>
 
-  <!-- Header & Navigatie -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <!-- Wandel-icoon SVG -->
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 4a1 1 0 100-2 1 1 0 000 2zm-2 4l-2 5 3 2v6m0-6l3-3 2 2m-5-4l-3 1-1 3" />
-          </svg>
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Wandelkaart</h1>
-            <a href="https://looplust.eu" target="_blank" rel="noopener" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-700 hover:bg-brand-200 transition">
-              looplust.eu
-            </a>
-          </div>
-          <p class="text-xs text-slate-500 hidden sm:block">Ontdek gelopen wandelingen, startpunten, route-info & YouTube-vlogs</p>
-        </div>
-      </div>
+<div id="adminBar" class="row" hidden>
+  <span>Beheer actief: klik op de kaart om een startpunt te plaatsen.</span>
+  <span>
+    <label class="btn">Importeer JSON<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+    <button class="btn" id="exportBtn">Exporteer JSON</button>
+  </span>
+</div>
 
-      <!-- Statusbadge & Beheerknop -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        <span id="storageBadge" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-          <span id="storageBadgeText">Laden...</span>
-        </span>
-
-        <button id="toggleAdminBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 transition shadow-sm">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span id="toggleAdminText">+ Wandeling toevoegen</span>
-        </button>
-      </div>
+<main>
+  <div id="map" role="application" aria-label="Kaart met startpunten"></div>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-details">Route-details</button>
+      <button role="tab" id="tab-list">Alle wandelingen</button>
+      <button role="tab" id="tab-form" hidden>Invoeren</button>
     </div>
-  </div>
-
-  <!-- Header & Navigatie -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <!-- Wandel-icoon SVG -->
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 4a1 1 0 100-2 1 1 0 000 2zm-2 4l-2 5 3 2v6m0-6l3-3 2 2m-5-4l-3 1-1 3" />
-          </svg>
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Wandelkaart</h1>
-            <a href="https://kooplust.eu" target="_blank" rel="noopener" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-700 hover:bg-brand-200 transition">
-              kooplust.eu
-            </a>
-          </div>
-          <p class="text-xs text-slate-500 hidden sm:block">Ontdek gelopen wandelingen, startpunten, route-info & YouTube-vlogs</p>
-        </div>
+    <div class="pane" id="pane-details"></div>
+    <div class="pane" id="pane-list" hidden></div>
+    <form class="pane fm" id="pane-form" hidden>
+      <div class="row"><h2 id="formTitle">Nieuwe wandeling</h2><button type="button" class="btn" id="closeForm">Sluiten</button></div>
+      <input type="hidden" id="f_id">
+      <label for="f_title">Titel *</label><input id="f_title" required maxlength="150">
+      <label for="loc">Startlocatie * (zoek of klik op de kaart)</label>
+      <div class="row"><input id="loc" placeholder="Plaats, adres of bosgebied"><button type="button" class="btn" id="locBtn">Zoek</button></div>
+      <div class="g2">
+        <div><label for="f_lat">Breedtegraad *</label><input id="f_lat" type="number" step="any" required></div>
+        <div><label for="f_lng">Lengtegraad *</label><input id="f_lng" type="number" step="any" required></div>
       </div>
-
-      <!-- Statusbadge & Beheerknop -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        <span id="storageBadge" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-          <span id="storageBadgeText">Laden...</span>
-        </span>
-
-        <button id="toggleAdminBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 transition">
-          <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span id="toggleAdminText">Beheermodus</span>
-        </button>
+      <div class="g3">
+        <div><label for="f_km">Afstand (km) *</label><input id="f_km" type="number" step="0.1" min="0.1" required></div>
+        <div><label for="f_dur">Duur</label><input id="f_dur" maxlength="40"></div>
+        <div><label for="f_terrain">Omgeving</label><input id="f_terrain" maxlength="60"></div>
       </div>
+      <label for="f_date">Gelopen op</label><input id="f_date" type="date">
+      <label for="f_summary">Omschrijving</label><textarea id="f_summary" rows="4" maxlength="4000"></textarea>
+      <label for="f_route">Link naar route-info</label><input id="f_route" type="url" placeholder="https://">
+      <label for="f_yt">YouTube-vlog (optioneel)</label><input id="f_yt" type="url" placeholder="https://">
+      <div class="row" style="margin-top:1rem">
+        <button class="btn pri" style="flex:1">Wandeling opslaan</button>
+        <button type="button" class="btn dng" id="delBtn" hidden>Verwijder</button>
+      </div>
+    </form>
+  </aside>
+</main>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="confirm" aria-labelledby="cTitle">
+  <form method="dialog">
+    <h2 id="cTitle">Wandeling verwijderen?</h2>
+    <p id="confirmText"></p>
+    <div class="row"><button class="btn" value="no">Annuleren</button><button class="btn dng" value="yes">Ja, verwijderen</button></div>
+  </form>
+</dialog>
+
+<dialog id="login" aria-labelledby="lTitle">
+  <form id="loginForm">
+    <h2 id="lTitle">Inloggen voor beheer</h2>
+    <label>E-mailadres<input id="lEmail" type="email" required autocomplete="username"></label>
+    <label>Wachtwoord<input id="lPass" type="password" required autocomplete="current-password"></label>
+    <p class="err" id="lErr" role="alert"></p>
+    <div class="row"><button type="button" class="btn" id="lCancel">Annuleren</button><button class="btn pri">Inloggen</button></div>
+  </form>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script type="module">
+// ============ CONFIG: plak hier je Firebase-config (leeg = alleen lokaal in deze browser) ============
+const FIREBASE_CONFIG = { apiKey: "", authDomain: "", projectId: "", appId: "" };
+
+// ============ Helpers ============
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = v => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ""; } catch { return ""; } };
+const today = () => new Date().toLocaleDateString("sv-SE");
+const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const dateNl = d => { const x = new Date(d + "T00:00:00"); return isNaN(x) ? d : x.toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" }); };
+
+function toast(msg, type = "info") {
+  const t = document.createElement("div");
+  t.className = "toast " + type; t.textContent = msg;
+  $("toasts").append(t); setTimeout(() => t.remove(), 3500);
+}
+function setBadge(kind, text) { $("badge").className = "badge " + kind; $("badge").textContent = text; }
+
+function ytId(url) {
+  try {
+    const u = new URL(url), h = u.hostname.replace(/^(www|m)\./, ""); let id = null;
+    if (h === "youtu.be") id = u.pathname.slice(1);
+    else if (h === "youtube.com") id = u.pathname === "/watch" ? u.searchParams.get("v") : u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/)?.[1];
+    return /^[\w-]{11}$/.test(id || "") ? id : null;
+  } catch { return null; }
+}
+
+// Alle data (lokaal, Firestore, import) gaat door deze functie: types en URL's worden afgedwongen
+function normalizeWalk(r) {
+  if (!r || typeof r !== "object") return null;
+  const [lat, lng] = (Array.isArray(r.startCoords) ? r.startCoords : []).map(parseFloat);
+  const km = parseFloat(r.distanceKm), s = (v, n) => String(v ?? "").trim().slice(0, n), title = s(r.title, 150);
+  if (!title || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || !(km > 0)) return null;
+  return {
+    id: s(r.id, 64) || crypto.randomUUID(), title, startCoords: [lat, lng], distanceKm: km,
+    duration: s(r.duration, 40), terrain: s(r.terrain, 60),
+    walkedDate: /^\d{4}-\d{2}-\d{2}$/.test(r.walkedDate) ? r.walkedDate : "",
+    summary: s(r.summary, 4000), routeUrl: safeUrl(r.routeUrl), youtubeUrl: safeUrl(r.youtubeUrl),
+    updatedAt: Number(r.updatedAt) || 0
+  };
+}
+
+// ============ Opslag-adapters (zelfde interface: subscribe / save / remove) ============
+const local = {
+  key: "wandelkaart.walks.v1",
+  read() { try { return JSON.parse(localStorage.getItem(this.key)) ?? []; } catch { return []; } },
+  write(a) { try { localStorage.setItem(this.key, JSON.stringify(a)); } catch { toast("Opslaan in deze browser mislukt.", "error"); } },
+  subscribe(cb) { this.cb = cb; cb(this.read()); },
+  async save(w) { const a = this.read(), i = a.findIndex(x => x.id === w.id); i < 0 ? a.unshift(w) : (a[i] = w); this.write(a); this.cb(a); },
+  async remove(id) { const a = this.read().filter(x => x.id !== id); this.write(a); this.cb(a); }
+};
+
+async function createCloud() {
+  const b = "https://www.gstatic.com/firebasejs/11.6.1/";
+  const [{ initializeApp }, A, F] = await Promise.all([import(b + "firebase-app.js"), import(b + "firebase-auth.js"), import(b + "firebase-firestore.js")]);
+  const app = initializeApp(FIREBASE_CONFIG), auth = A.getAuth(app), col = F.collection(F.getFirestore(app), "walks");
+  return {
+    subscribe: (cb, onErr) => F.onSnapshot(col, s => cb(s.docs.map(d => ({ ...d.data(), id: d.id }))), onErr),
+    save: w => F.setDoc(F.doc(col, w.id), { ...w, updatedAt: Date.now() }),
+    remove: id => F.deleteDoc(F.doc(col, id)),
+    onAuth: cb => A.onAuthStateChanged(auth, cb),
+    login: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
+    logout: () => A.signOut(auth)
+  };
+}
+
+// ============ State ============
+let walks = [], selectedId = null, isAdmin = false, store = local, cloud = null, pendingDelete = null, fitted = false, shown = "", draftM = null;
+
+// ============ Kaart ============
+const map = L.map("map").setView([52.18, 5.55], 8);
+const brt = L.tileLayer("https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png", { minZoom: 6, maxZoom: 19, attribution: '&copy; <a href="https://www.kadaster.nl">Kadaster</a> / PDOK' }).addTo(map);
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+L.control.layers({ "Nederland (PDOK)": brt, "OpenStreetMap (wereldwijd)": osm }).addTo(map);
+new ResizeObserver(() => map.invalidateSize()).observe($("map"));
+
+const group = L.layerGroup().addTo(map), markers = new Map();
+function pin(w, sel) {
+  const c = sel ? "#d97706" : w.youtubeUrl ? "#dc2626" : "#1e5631", s = sel ? 38 : 32;
+  const mid = w.youtubeUrl ? '<path d="M10 6.8v4.4l3.8-2.2z" fill="#fff" stroke="none"/>' : '<circle cx="12" cy="9" r="2.6" fill="#fff" stroke="none"/>';
+  return L.divIcon({
+    className: "", iconSize: [s, s], iconAnchor: [s / 2, s],
+    html: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}" stroke="#fff" stroke-width="1.8"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.3 7 13 7 13s7-7.7 7-13c0-3.9-3.1-7-7-7z"/>${mid}</svg>`
+  });
+}
+function syncMarkers() {
+  const list = filtered(), ids = new Set(list.map(w => w.id));
+  for (const [id, m] of markers) if (!ids.has(id)) { group.removeLayer(m); markers.delete(id); }
+  for (const w of list) {
+    let m = markers.get(w.id);
+    if (!m) { m = L.marker(w.startCoords, { icon: pin(w, false), keyboard: true }).on("click", () => select(w.id, true)); markers.set(w.id, m); group.addLayer(m); }
+    m.setLatLng(w.startCoords).setIcon(pin(w, w.id === selectedId))
+      .bindTooltip(`<strong>${esc(w.title)}</strong><br>${w.distanceKm} km${w.youtubeUrl ? " • ▶ vlog" : ""}`, { direction: "top", offset: [0, -28] });
+    m.getElement()?.setAttribute("aria-label", `${w.title}, ${w.distanceKm} km`);
+  }
+}
+function fitAll() {
+  const c = filtered().map(w => w.startCoords);
+  if (!c.length) map.setView([52.18, 5.55], 8); else if (c.length === 1) map.setView(c[0], 13);
+  else map.fitBounds(L.latLngBounds(c), { padding: [45, 45], maxZoom: 13 });
+}
+
+// ============ Filteren + renderen ============
+function filtered() {
+  const q = norm($("q").value.trim()), d = $("dist").value, v = $("vlog").checked;
+  return walks.filter(w => {
+    const k = w.distanceKm;
+    if (v && !w.youtubeUrl) return false;
+    if ((d === "short" && k >= 7) || (d === "medium" && (k < 7 || k > 14)) || (d === "long" && k <= 14)) return false;
+    return !q || norm(`${w.title} ${w.terrain} ${w.summary}`).includes(q);
+  });
+}
+function refresh() {
+  $("cnt").textContent = filtered().length;
+  syncMarkers(); renderDetails(); renderList();
+}
+function switchTab(n) {
+  for (const t of ["details", "list", "form"]) {
+    $("pane-" + t).hidden = t !== n;
+    $("tab-" + t).classList.toggle("on", t === n);
+    $("tab-" + t).setAttribute("aria-selected", t === n);
+  }
+  $("tab-form").hidden = !isAdmin;
+}
+// Het detailpaneel wordt alleen opnieuw opgebouwd als er echt iets verandert (video blijft doorspelen)
+function renderDetails() {
+  const w = walks.find(x => x.id === selectedId), el = $("pane-details");
+  const key = [selectedId, w?.updatedAt, isAdmin, walks.length > 0].join("|");
+  if (key === shown) return; shown = key;
+  if (!w) {
+    el.innerHTML = `<div class="empty"><h2>${walks.length ? "Kies een startpunt op de kaart" : "Nog geen wandelingen"}</h2><p>${walks.length ? "Klik op een pin voor details, route-info en een eventuele vlog." : isAdmin ? "Klik op de kaart of op '+ Wandeling' om een startpunt toe te voegen." : "Er zijn nog geen wandelingen toegevoegd."}</p></div>`;
+    return;
+  }
+  const yt = ytId(w.youtubeUrl), [la, ln] = w.startCoords;
+  el.innerHTML = `
+    <div class="mu">${w.walkedDate ? "Gelopen op " + esc(dateNl(w.walkedDate)) : ""}</div>
+    <div class="row"><h2>${esc(w.title)}</h2>${isAdmin ? '<button class="btn" id="editBtn">Bewerken</button>' : ""}</div>
+    <div class="chips"><span>📏 ${w.distanceKm} km</span>${w.duration ? `<span>⏱️ ${esc(w.duration)}</span>` : ""}${w.terrain ? `<span>🌲 ${esc(w.terrain)}</span>` : ""}</div>
+    <p class="sum">${esc(w.summary) || "Geen beschrijving."}</p>
+    <div class="acts">
+      ${w.routeUrl ? `<a class="btn pri" href="${esc(w.routeUrl)}" target="_blank" rel="noopener">Bekijk route-info</a>` : ""}
+      <a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=${la},${ln}" target="_blank" rel="noopener">Navigeer naar startpunt</a>
     </div>
-
-    <!-- Zoek- & Filterbalk -->
-    <div class="bg-slate-50/80 border-t border-slate-200/80">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center gap-2.5">
-        <!-- Zoekveld -->
-        <div class="relative flex-1 min-w-[200px]">
-          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
-          </svg>
-          <input id="searchInput" type="text" placeholder="Zoek op regio, titel of kenmerk..." class="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-        </div>
-
-        <!-- Afstandsfilter -->
-        <select id="distanceFilter" aria-label="Filter op afstand" class="px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">
-          <option value="all">Alle afstanden</option>
-          <option value="short">Kort (&lt; 7 km)</option>
-          <option value="medium">Middel (7 – 14 km)</option>
-          <option value="long">Lang (&gt; 14 km)</option>
-        </select>
-
-        <!-- Alleen met YouTube vlog -->
-        <label class="inline-flex items-center gap-2 px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 select-none">
-          <input id="vlogOnlyFilter" type="checkbox" class="rounded text-brand-600 focus:ring-brand-500" />
-          <span class="font-medium text-slate-700">Met vlog</span>
-        </label>
-
-        <!-- Overzicht / Zoom naar alle routes -->
-        <button id="fitAllBtn" type="button" class="px-3 py-2 text-sm font-medium bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-100 transition" title="Toon alle startpunten">
-          Toon alle (<span id="routeCount">0</span>)
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Instructiebalk wanneer Beheermodus actief is -->
-  <div id="adminBanner" class="hidden bg-brand-700 text-white text-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/20 font-bold text-xs">!</span>
-        <span><strong>Beheermodus actief:</strong> Klik ergens op de kaart om het startpunt van een nieuwe wandeling te plaatsen, of selecteer een bestaande pin om te bewerken.</span>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="newWalkBtn" type="button" class="px-3 py-1 rounded-lg bg-white text-brand-800 font-semibold text-xs hover:bg-brand-50 transition">
-          + Nieuwe wandeling
-        </button>
-        <button id="exportJsonBtn" type="button" class="px-3 py-1 rounded-lg bg-brand-600 border border-brand-500 text-white font-medium text-xs hover:bg-brand-500 transition">
-          Exporteer JSON
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Hoofdinhoud: Kaart links + Detail/Beheerpaneel rechts -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-
-      <!-- Kaartcontainer -->
-      <section class="lg:col-span-7 xl:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative flex flex-col h-[480px] sm:h-[540px] lg:h-[calc(100vh-195px)] min-h-[460px]">
-        <div id="map" class="w-full h-full flex-1"></div>
-
-        <!-- Zwevende kaartlegenda rechtsonder -->
-        <div class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-sm px-3 py-2 rounded-xl shadow-md border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center gap-3">
-          <span class="inline-flex items-center gap-1.5">
-            <span class="w-3 h-3 rounded-full bg-brand-600 inline-block"></span> Startpunt
-          </span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="w-3 h-3 rounded-full bg-red-600 inline-block"></span> Startpunt met vlog
-          </span>
-        </div>
-      </section>
-
-      <!-- Zijpaneel: Route-info, Lijst of Beheerformulier -->
-      <aside class="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col lg:h-[calc(100vh-195px)] overflow-hidden">
-
-        <!-- Tabbladen bovenin zijpaneel -->
-        <div class="flex border-b border-slate-200 bg-slate-50/70 px-2 pt-2 gap-1 shrink-0">
-          <button id="tabDetailsBtn" type="button" class="flex-1 py-2.5 px-3 text-sm font-semibold rounded-t-xl border-b-2 border-brand-600 text-brand-700 bg-white transition">
-            Route-details
-          </button>
-          <button id="tabListBtn" type="button" class="flex-1 py-2.5 px-3 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">
-            Alle wandelingen (<span id="listTabCount">0</span>)
-          </button>
-          <button id="tabFormBtn" type="button" class="hidden flex-1 py-2.5 px-3 text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-brand-700 hover:bg-white/60 transition">
-            Invoeren / Bewerken
-          </button>
-        </div>
-
-        <!-- Paneel 1: Geselecteerde wandeling -->
-        <div id="detailsView" class="p-5 overflow-y-auto custom-scroll flex-1 flex flex-col gap-4">
-          <!-- Wordt dynamisch gevuld via JS -->
-        </div>
-
-        <!-- Paneel 2: Lijst met gefilterde wandelingen -->
-        <div id="listView" class="hidden p-4 overflow-y-auto custom-scroll flex-1 flex flex-col gap-2.5">
-          <!-- Wordt dynamisch gevuld via JS -->
-        </div>
-
-        <!-- Paneel 3: Beheerformulier (Toevoegen / Bewerken) -->
-        <form id="walkFormView" class="hidden p-5 overflow-y-auto custom-scroll flex-1 flex flex-col gap-3.5">
-          <div class="flex items-center justify-between">
-            <h2 id="formHeading" class="text-base font-bold text-slate-900">Nieuwe wandeling vastpinnen</h2>
-            <button id="cancelFormBtn" type="button" class="text-xs font-medium text-slate-500 hover:text-slate-800">Sluiten</button>
-          </div>
-
-          <input type="hidden" id="fieldId" />
-
-          <div>
-            <label for="fieldTitle" class="block text-xs font-semibold text-slate-700 mb-1">Titel van de wandeling *</label>
-            <input id="fieldTitle" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-
-          <!-- Locatie zoeken of op kaart klikken -->
-          <div class="p-3 rounded-xl bg-brand-50/70 border border-brand-200/80 flex flex-col gap-2">
-            <label for="locationSearchInput" class="block text-xs font-semibold text-brand-800">Startlocatie kiezen *</label>
-            <div class="flex gap-1.5">
-              <input id="locationSearchInput" type="text" aria-label="Zoek plaats of startpunt" class="flex-1 px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              <button id="locationSearchBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition">
-                Zoek plek
-              </button>
-            </div>
-            <p class="text-[11px] text-brand-700">Zoek een plaatsnaam/adres of klik direct op de kaart om de pin te plaatsen.</p>
-
-            <!-- Coördinaten -->
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <div>
-                <label for="fieldLat" class="block text-[11px] font-medium text-slate-600 mb-0.5">Breedtegraad (Lat) *</label>
-                <input id="fieldLat" type="number" step="any" required class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              </div>
-              <div>
-                <label for="fieldLng" class="block text-[11px] font-medium text-slate-600 mb-0.5">Lengtegraad (Lng) *</label>
-                <input id="fieldLng" type="number" step="any" required class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Afstand, Duur, Terrein -->
-          <div class="grid grid-cols-3 gap-2">
-            <div>
-              <label for="fieldDistance" class="block text-xs font-semibold text-slate-700 mb-1">Afstand (km) *</label>
-              <input id="fieldDistance" type="number" step="0.1" min="0.1" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-            <div>
-              <label for="fieldDuration" class="block text-xs font-semibold text-slate-700 mb-1">Duur</label>
-              <input id="fieldDuration" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-            <div>
-              <label for="fieldTerrain" class="block text-xs font-semibold text-slate-700 mb-1">Omgeving</label>
-              <input id="fieldTerrain" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-          </div>
-
-          <div>
-            <label for="fieldDate" class="block text-xs font-semibold text-slate-700 mb-1">Gelopen op</label>
-            <input id="fieldDate" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-
-          <div>
-            <label for="fieldSummary" class="block text-xs font-semibold text-slate-700 mb-1">Omschrijving van de wandeling</label>
-            <textarea id="fieldSummary" rows="4" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
-          </div>
-
-          <div>
-            <label for="fieldRouteUrl" class="block text-xs font-semibold text-slate-700 mb-1">Link naar route-info (URL)</label>
-            <input id="fieldRouteUrl" type="url" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-
-          <div>
-            <label for="fieldYoutubeUrl" class="block text-xs font-semibold text-slate-700 mb-1">YouTube-video / vlog link (optioneel)</label>
-            <input id="fieldYoutubeUrl" type="url" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-
-          <div class="pt-2 flex items-center gap-2.5">
-            <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition shadow-sm">
-              Wandeling opslaan
-            </button>
-            <button id="deleteWalkBtn" type="button" class="hidden py-2.5 px-3.5 rounded-xl bg-red-50 text-red-600 border border-red-200 text-sm font-semibold hover:bg-red-100 transition">
-              Verwijder
-            </button>
-          </div>
-        </form>
-      </aside>
-    </div>
-  </main>
-
-  <!-- Leaflet JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-
-  <!-- Applicatielogica + Cloud-synchronisatie -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getFirestore,
-      collection,
-      doc,
-      setDoc,
-      deleteDoc,
-      onSnapshot
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    // =========================================================================
-    // 1. APPLICATIESTATUS (Begint schoon op 0 wandelingen)
-    // =========================================================================
-    let walks = [];
-    let selectedWalkId = null;
-    let isAdminMode = false;
-    let pendingDeleteId = null;
-
-    // Cloud-opslag status
-    let useCloudStorage = false;
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    const appId = typeof __app_id !== "undefined" ? __app_id : "looplust-wandelkaart";
-
-    // =========================================================================
-    // 3. LEAFLET KAART INITIALISEREN
-    // =========================================================================
-    const map = L.map("map", {
-      zoomControl: true,
-      scrollWheelZoom: true
-    }).setView([52.18, 5.55], 8);
-
-    // Nederlandse PDOK BRT-Achtergrondkaart (100% gratis, geen API-key nodig, ideaal voor wandelen)
-    const primaryTiles = L.tileLayer("https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png", {
-      minZoom: 6,
-      maxZoom: 19,
-      bounds: [[50.5, 3.2], [53.7, 7.4]],
-      attribution: 'Kaartgegevens &copy; <a href="https://www.kadaster.nl">Kadaster</a> / PDOK'
-    });
-
-    // OpenStreetMap voor buiten Nederland of als automatische fallback
-    const fallbackTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    });
-
-    primaryTiles.addTo(map);
-    fallbackTiles.addTo(map);
-    primaryTiles.bringToFront();
-
-    // Herbereken kaartafmetingen zodra container of venster schaalt
-    const mapContainerEl = document.getElementById("map");
-    if (typeof ResizeObserver !== "undefined" && mapContainerEl) {
-      const resizeObserver = new ResizeObserver(() => {
-        map.invalidateSize();
-      });
-      resizeObserver.observe(mapContainerEl);
-    }
-    window.addEventListener("load", () => {
-      setTimeout(() => map.invalidateSize(), 150);
-    });
-
-    const markersLayer = L.layerGroup().addTo(map);
-    let draftPinMarker = null;
-
-    // Custom SVG-iconen voor de markers
-    function createPinIcon(hasVlog, isSelected) {
-      const fill = isSelected ? "#d97706" : (hasVlog ? "#dc2626" : "#1e5631");
-      const size = isSelected ? 38 : 32;
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="#ffffff" stroke-width="1.8">
-          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
-          <circle cx="12" cy="9" r="2.6" fill="#ffffff" stroke="none"/>
-        </svg>`;
-      return L.divIcon({
-        html: svg,
-        className: "custom-leaflet-pin",
-        iconSize: [size, size],
-        iconAnchor: [size / 2, size],
-        popupAnchor: [0, -size + 4]
-      });
-    }
-
-    // =========================================================================
-    // 4. HULPFUNCTIES (Toast, YouTube parser, GPX parser, Sanitization)
-    // =========================================================================
-    function showToast(message, type = "info") {
-      const container = document.getElementById("toastContainer");
-      const colors = {
-        success: "bg-brand-700 text-white border-brand-800",
-        error: "bg-red-600 text-white border-red-700",
-        info: "bg-slate-800 text-white border-slate-900"
-      };
-      const toast = document.createElement("div");
-      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
-      toast.textContent = message;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = "0";
-        toast.style.transform = "translateY(8px)";
-        setTimeout(() => toast.remove(), 300);
-      }, 3200);
-    }
-
-    function escapeHtml(str) {
-      if (!str) return "";
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
-
-    function getYouTubeEmbedUrl(url) {
-      if (!url) return null;
-      const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
-      return match ? `https://www.youtube.com/embed/${match[1]}` : null;
-    }
-
-    function formatDateNl(isoDate) {
-      if (!isoDate) return "";
-      try {
-        const d = new Date(isoDate + "T00:00:00");
-        return d.toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
-      } catch {
-        return isoDate;
-      }
-    }
-
-    // =========================================================================
-    // 5. FILTEREN & KAART RENDEREN
-    // =========================================================================
-    function getFilteredWalks() {
-      const query = document.getElementById("searchInput").value.trim().toLowerCase();
-      const distFilter = document.getElementById("distanceFilter").value;
-      const vlogOnly = document.getElementById("vlogOnlyFilter").checked;
-
-      return walks.filter((w) => {
-        if (vlogOnly && !w.youtubeUrl) return false;
-
-        const dist = Number(w.distanceKm) || 0;
-        if (distFilter === "short" && dist >= 7) return false;
-        if (distFilter === "medium" && (dist < 7 || dist > 14)) return false;
-        if (distFilter === "long" && dist <= 14) return false;
-
-        if (query) {
-          const haystack = `${w.title} ${w.terrain || ""} ${w.summary || ""}`.toLowerCase();
-          if (!haystack.includes(query)) return false;
-        }
-        return true;
-      });
-    }
-
-    function renderMapMarkers() {
-      markersLayer.clearLayers();
-      const filtered = getFilteredWalks();
-
-      document.getElementById("routeCount").textContent = filtered.length;
-      document.getElementById("listTabCount").textContent = filtered.length;
-
-      filtered.forEach((walk) => {
-        if (!Array.isArray(walk.startCoords) || walk.startCoords.length < 2) return;
-        const isSelected = walk.id === selectedWalkId;
-        const marker = L.marker(walk.startCoords, {
-          icon: createPinIcon(Boolean(walk.youtubeUrl), isSelected)
-        });
-
-        marker.bindTooltip(
-          `<div class="font-sans text-xs">
-            <strong>${escapeHtml(walk.title)}</strong><br/>
-            <span>${walk.distanceKm} km${walk.youtubeUrl ? " • 🎥 Vlog" : ""}</span>
-          </div>`,
-          { direction: "top", offset: [0, -28] }
-        );
-
-        marker.on("click", () => {
-          selectWalk(walk.id, true);
-        });
-
-        markersLayer.addLayer(marker);
-      });
-    }
-
-    function fitMapToAllWalks() {
-      const filtered = getFilteredWalks();
-      const coords = filtered
-        .filter((w) => Array.isArray(w.startCoords) && w.startCoords.length === 2)
-        .map((w) => w.startCoords);
-
-      if (coords.length === 0) {
-        map.setView([52.18, 5.55], 8);
-        return;
-      }
-      if (coords.length === 1) {
-        map.setView(coords[0], 13);
-        return;
-      }
-      const bounds = L.latLngBounds(coords);
-      map.fitBounds(bounds, { padding: [45, 45], maxZoom: 13 });
-    }
-
-    // =========================================================================
-    // 6. ZIJPANEEL & TABS WEERGEVEN
-    // =========================================================================
-    function switchTab(tabName) {
-      const detailsView = document.getElementById("detailsView");
-      const listView = document.getElementById("listView");
-      const formView = document.getElementById("walkFormView");
-
-      const tabDetailsBtn = document.getElementById("tabDetailsBtn");
-      const tabListBtn = document.getElementById("tabListBtn");
-      const tabFormBtn = document.getElementById("tabFormBtn");
-
-      [detailsView, listView, formView].forEach((el) => el.classList.add("hidden"));
-      [tabDetailsBtn, tabListBtn, tabFormBtn].forEach((btn) => {
-        btn.classList.remove("border-brand-600", "text-brand-700", "bg-white", "font-semibold");
-        btn.classList.add("border-transparent", "text-slate-600");
-      });
-
-      if (tabName === "details") {
-        detailsView.classList.remove("hidden");
-        tabDetailsBtn.classList.add("border-brand-600", "text-brand-700", "bg-white", "font-semibold");
-        tabDetailsBtn.classList.remove("border-transparent", "text-slate-600");
-      } else if (tabName === "list") {
-        listView.classList.remove("hidden");
-        tabListBtn.classList.add("border-brand-600", "text-brand-700", "bg-white", "font-semibold");
-        tabListBtn.classList.remove("border-transparent", "text-slate-600");
-        renderWalkList();
-      } else if (tabName === "form") {
-        formView.classList.remove("hidden");
-        tabFormBtn.classList.remove("hidden");
-        tabFormBtn.classList.add("border-brand-600", "text-brand-700", "bg-white", "font-semibold");
-        tabFormBtn.classList.remove("border-transparent", "text-slate-600");
-      }
-    }
-
-    function renderWalkDetails() {
-      const container = document.getElementById("detailsView");
-      const walk = walks.find((w) => w.id === selectedWalkId);
-
-      if (!walk) {
-        const hasAnyWalks = walks.length > 0;
-        container.innerHTML = `
-          <div class="my-auto text-center py-8 px-4 flex flex-col items-center">
-            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
-              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </div>
-            <h2 class="text-base font-bold text-slate-900 mb-1">
-              ${hasAnyWalks ? "Kies een startpunt op de kaart" : "Nog geen wandelingen vastgepind"}
-            </h2>
-            <p class="text-sm text-slate-500 leading-relaxed mb-5">
-              ${hasAnyWalks
-                ? "Klik op een van de startpunten op de kaart om de wandelinformatie, routelink en een eventuele YouTube-vlog te bekijken."
-                : "Begin helemaal vanaf 0 en voeg je eerste gelopen wandeling toe met startlocatie, omschrijving, routelink en YouTube-video."}
-            </p>
-            <button id="emptyStateAddBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition shadow-sm">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              <span>Eerste wandeling toevoegen</span>
-            </button>
-          </div>
-        `;
-
-        const emptyAddBtn = document.getElementById("emptyStateAddBtn");
-        if (emptyAddBtn) {
-          emptyAddBtn.addEventListener("click", () => {
-            setAdminMode(true);
-            openFormForNew();
-          });
-        }
-        return;
-      }
-
-      const embedUrl = getYouTubeEmbedUrl(walk.youtubeUrl);
-      const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${walk.startCoords[0]},${walk.startCoords[1]}`;
-
-      container.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            ${walk.walkedDate ? `<span class="text-xs font-medium text-slate-400">Gelopen op ${escapeHtml(formatDateNl(walk.walkedDate))}</span>` : ""}
-            <h2 class="text-xl font-bold text-slate-900 leading-snug">${escapeHtml(walk.title)}</h2>
-          </div>
-          ${isAdminMode ? `
-            <button id="editSelectedWalkBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold hover:bg-amber-100 transition">
-              Bewerken
-            </button>
-          ` : ""}
-        </div>
-
-        <!-- Kenmerken badges -->
-        <div class="flex flex-wrap gap-2">
-          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-100 text-brand-700">
-            📏 ${escapeHtml(walk.distanceKm)} km
-          </span>
-          ${walk.duration ? `
-            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-              ⏱️ ${escapeHtml(walk.duration)}
-            </span>
-          ` : ""}
-          ${walk.terrain ? `
-            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-earth-100 text-earth-600">
-              🌲 ${escapeHtml(walk.terrain)}
-            </span>
-          ` : ""}
-        </div>
-
-        <!-- Beschrijving -->
-        <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(walk.summary || "Geen aanvullende beschrijving beschikbaar.")}</p>
-
-        <!-- Actieknoppen: Route-info & Navigatie naar startpunt -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-          ${walk.routeUrl ? `
-            <a href="${escapeHtml(walk.routeUrl)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition shadow-sm">
-              <span>Bekijk route-info</span>
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7m0 0v7m0-7L10 14" />
-              </svg>
-            </a>
-          ` : ""}
-          <a href="${gMapsUrl}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition ${!walk.routeUrl ? "sm:col-span-2" : ""}">
-            <span>Navigeer naar startpunt</span>
-          </a>
-        </div>
-
-        <!-- YouTube Vlog sectie -->
-        ${embedUrl ? `
-          <div class="pt-2 border-t border-slate-100">
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Wandelvlog op YouTube</h3>
-              <a href="${escapeHtml(walk.youtubeUrl)}" target="_blank" rel="noopener" class="text-xs font-semibold text-red-600 hover:underline">Open op YouTube &rarr;</a>
-            </div>
-            <div class="relative w-full pt-[56.25%] rounded-xl overflow-hidden bg-slate-900 shadow-sm">
-              <iframe
-                src="${embedUrl}"
-                title="YouTube vlog: ${escapeHtml(walk.title)}"
-                class="absolute inset-0 w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen>
-              </iframe>
-            </div>
-          </div>
-        ` : (walk.youtubeUrl ? `
-          <a href="${escapeHtml(walk.youtubeUrl)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition">
-            Bekijk vlog op YouTube
-          </a>
-        ` : "")}
-      `;
-
-      const editBtn = document.getElementById("editSelectedWalkBtn");
-      if (editBtn) {
-        editBtn.addEventListener("click", () => openFormForEdit(walk));
-      }
-    }
-
-    function renderWalkList() {
-      const container = document.getElementById("listView");
-      const filtered = getFilteredWalks();
-
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="text-center py-10 px-4 text-sm text-slate-500">
-            ${walks.length === 0
-              ? "Er zijn nog geen wandelingen toegevoegd. Klik op '+ Wandeling toevoegen' om te starten."
-              : "Geen wandelingen gevonden met de huidige zoek- of filterinstellingen."}
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = filtered
-        .map((walk) => {
-          const isSelected = walk.id === selectedWalkId;
-          return `
-            <button type="button" data-walk-id="${escapeHtml(walk.id)}" class="walk-list-item w-full text-left p-3.5 rounded-xl border transition ${isSelected ? "bg-brand-50 border-brand-500 shadow-sm" : "bg-white border-slate-200 hover:border-brand-300 hover:bg-slate-50"}">
-              <div class="flex items-start justify-between gap-2">
-                <h3 class="text-sm font-bold text-slate-900">${escapeHtml(walk.title)}</h3>
-                ${walk.youtubeUrl ? `<span class="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-600">Vlog</span>` : ""}
-              </div>
-              <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500">
-                <span class="font-semibold text-brand-700">${escapeHtml(walk.distanceKm)} km</span>
-                ${walk.duration ? `<span>• ${escapeHtml(walk.duration)}</span>` : ""}
-                ${walk.terrain ? `<span>• ${escapeHtml(walk.terrain)}</span>` : ""}
-              </div>
-            </button>
-          `;
-        })
-        .join("");
-
-      container.querySelectorAll(".walk-list-item").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          selectWalk(btn.dataset.walkId, true);
-        });
-      });
-    }
-
-    function selectWalk(id, panMap = false) {
-      selectedWalkId = id;
-      const walk = walks.find((w) => w.id === id);
-
-      renderMapMarkers();
-      renderWalkDetails();
-      switchTab("details");
-
-      if (walk && panMap && Array.isArray(walk.startCoords)) {
-        map.setView(walk.startCoords, 13);
-      }
-    }
-
-    // =========================================================================
-    // 7. BEHEERMODUS & FORMULIERLOGICA
-    // =========================================================================
-    function setAdminMode(active) {
-      isAdminMode = active;
-      const banner = document.getElementById("adminBanner");
-      const toggleText = document.getElementById("toggleAdminText");
-      const toggleBtn = document.getElementById("toggleAdminBtn");
-      const tabFormBtn = document.getElementById("tabFormBtn");
-
-      if (isAdminMode) {
-        banner.classList.remove("hidden");
-        tabFormBtn.classList.remove("hidden");
-        toggleText.textContent = "Beheer sluiten";
-        toggleBtn.classList.remove("bg-brand-600");
-        toggleBtn.classList.add("bg-slate-800");
-      } else {
-        banner.classList.add("hidden");
-        tabFormBtn.classList.add("hidden");
-        toggleText.textContent = "+ Wandeling toevoegen";
-        toggleBtn.classList.remove("bg-slate-800");
-        toggleBtn.classList.add("bg-brand-600");
-        removeDraftPin();
-        switchTab("details");
-      }
-      renderWalkDetails();
-    }
-
-    function updateDraftPin(lat, lng) {
-      if (draftPinMarker) {
-        draftPinMarker.setLatLng([lat, lng]);
-      } else {
-        const draftIcon = L.divIcon({
-          html: `<div class="w-5 h-5 rounded-full bg-brand-600 border-2 border-white pin-pulse"></div>`,
-          className: "",
-          iconSize: [20, 20],
-          iconAnchor: [10, 10]
-        });
-        draftPinMarker = L.marker([lat, lng], { icon: draftIcon }).addTo(map);
-      }
-    }
-
-    function removeDraftPin() {
-      if (draftPinMarker) {
-        map.removeLayer(draftPinMarker);
-        draftPinMarker = null;
-      }
-    }
-
-    function openFormForNew(lat = null, lng = null) {
-      document.getElementById("formHeading").textContent = "Nieuwe wandeling vastpinnen";
-      document.getElementById("fieldId").value = "";
-      document.getElementById("fieldTitle").value = "";
-      document.getElementById("locationSearchInput").value = "";
-      document.getElementById("fieldLat").value = lat !== null ? lat.toFixed(5) : "";
-      document.getElementById("fieldLng").value = lng !== null ? lng.toFixed(5) : "";
-      document.getElementById("fieldDistance").value = "";
-      document.getElementById("fieldDuration").value = "";
-      document.getElementById("fieldTerrain").value = "";
-      document.getElementById("fieldDate").value = new Date().toISOString().slice(0, 10);
-      document.getElementById("fieldSummary").value = "";
-      document.getElementById("fieldRouteUrl").value = "";
-      document.getElementById("fieldYoutubeUrl").value = "";
-      document.getElementById("deleteWalkBtn").classList.add("hidden");
-
-      if (lat !== null && lng !== null) {
-        updateDraftPin(lat, lng);
-      }
-      switchTab("form");
-    }
-
-    function openFormForEdit(walk) {
-      document.getElementById("formHeading").textContent = "Wandeling bewerken";
-      document.getElementById("fieldId").value = walk.id;
-      document.getElementById("fieldTitle").value = walk.title || "";
-      document.getElementById("locationSearchInput").value = "";
-      document.getElementById("fieldLat").value = walk.startCoords?.[0] ?? "";
-      document.getElementById("fieldLng").value = walk.startCoords?.[1] ?? "";
-      document.getElementById("fieldDistance").value = walk.distanceKm ?? "";
-      document.getElementById("fieldDuration").value = walk.duration || "";
-      document.getElementById("fieldTerrain").value = walk.terrain || "";
-      document.getElementById("fieldDate").value = walk.walkedDate || "";
-      document.getElementById("fieldSummary").value = walk.summary || "";
-      document.getElementById("fieldRouteUrl").value = walk.routeUrl || "";
-      document.getElementById("fieldYoutubeUrl").value = walk.youtubeUrl || "";
-
-      document.getElementById("deleteWalkBtn").classList.remove("hidden");
-      if (walk.startCoords) {
-        updateDraftPin(walk.startCoords[0], walk.startCoords[1]);
-      }
-      switchTab("form");
-    }
-
-    // Locatie opzoeken via PDOK Locatieserver (gratis Nederlandse geocoder)
-    async function searchStartLocation() {
-      const query = document.getElementById("locationSearchInput").value.trim();
-      if (!query) {
-        showToast("Typ eerst een plaatsnaam, bosgebied of adres.", "info");
-        return;
-      }
-
-      try {
-        const res = await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=${encodeURIComponent(query)}&rows=1`);
-        const data = await res.json();
-        const docItem = data?.response?.docs?.[0];
-
-        if (docItem && docItem.centroide_ll) {
-          // Format: POINT(lng lat)
-          const match = docItem.centroide_ll.match(/POINT\(([0-9.-]+)\s+([0-9.-]+)\)/);
-          if (match) {
-            const lng = parseFloat(match[1]);
-            const lat = parseFloat(match[2]);
-            document.getElementById("fieldLat").value = lat.toFixed(5);
-            document.getElementById("fieldLng").value = lng.toFixed(5);
-            updateDraftPin(lat, lng);
-            map.setView([lat, lng], 14);
-            showToast(`Locatie gevonden: ${docItem.weergavenaam}`, "success");
-            return;
-          }
-        }
-        showToast("Geen exacte locatie gevonden. Klik eventueel direct op de kaart.", "error");
-      } catch (err) {
-        console.error(err);
-        showToast("Zoeken mislukt. Klik op de kaart om het startpunt aan te wijzen.", "error");
-      }
-    }
-
-    document.getElementById("locationSearchBtn").addEventListener("click", searchStartLocation);
-    document.getElementById("locationSearchInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        searchStartLocation();
-      }
-    });
-
-    // Handmatige invoer van lat/lng werkt de preview-pin direct bij
-    ["fieldLat", "fieldLng"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", () => {
-        const lat = parseFloat(document.getElementById("fieldLat").value);
-        const lng = parseFloat(document.getElementById("fieldLng").value);
-        if (!isNaN(lat) && !isNaN(lng)) {
-          updateDraftPin(lat, lng);
-          map.panTo([lat, lng]);
-        }
-      });
-    });
-
-    // Kaartklik in beheermodus vult startpunt in
-    map.on("click", (e) => {
-      if (!isAdminMode) return;
-      const { lat, lng } = e.latlng;
-      const formHidden = document.getElementById("walkFormView").classList.contains("hidden");
-      if (formHidden) {
-        openFormForNew(lat, lng);
-      } else {
-        document.getElementById("fieldLat").value = lat.toFixed(5);
-        document.getElementById("fieldLng").value = lng.toFixed(5);
-        updateDraftPin(lat, lng);
-      }
-      showToast("Startpunt op kaart geselecteerd!", "info");
-    });
-
-    // =========================================================================
-    // 8. OPSLAG (Cloud Firestore indien beschikbaar, anders In-Memory Demo)
-    // =========================================================================
-    async function saveWalk(walkObj) {
-      if (useCloudStorage && db && currentUser) {
-        const docRef = doc(db, "artifacts", appId, "public", "data", "walks", walkObj.id);
-        await setDoc(docRef, {
-          ...walkObj,
-          updatedAt: Date.now()
-        });
-      } else {
-        const idx = walks.findIndex((w) => w.id === walkObj.id);
-        if (idx >= 0) {
-          walks[idx] = walkObj;
-        } else {
-          walks.unshift(walkObj);
-        }
-      }
-    }
-
-    async function removeWalk(walkId) {
-      if (useCloudStorage && db && currentUser) {
-        const docRef = doc(db, "artifacts", appId, "public", "data", "walks", walkId);
-        await deleteDoc(docRef);
-      } else {
-        walks = walks.filter((w) => w.id !== walkId);
-      }
-    }
-
-    // Formulier verzenden
-    document.getElementById("walkFormView").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const existingId = document.getElementById("fieldId").value.trim();
-      const title = document.getElementById("fieldTitle").value.trim();
-      const lat = parseFloat(document.getElementById("fieldLat").value);
-      const lng = parseFloat(document.getElementById("fieldLng").value);
-      const distanceKm = parseFloat(document.getElementById("fieldDistance").value);
-
-      if (!title || isNaN(lat) || isNaN(lng) || isNaN(distanceKm)) {
-        showToast("Vul alle verplichte velden en geldige coördinaten in.", "error");
-        return;
-      }
-
-      const id = existingId || `walk-${Date.now()}`;
-      const walkObj = {
-        id,
-        title,
-        startCoords: [lat, lng],
-        distanceKm,
-        duration: document.getElementById("fieldDuration").value.trim(),
-        terrain: document.getElementById("fieldTerrain").value.trim(),
-        walkedDate: document.getElementById("fieldDate").value,
-        summary: document.getElementById("fieldSummary").value.trim(),
-        routeUrl: document.getElementById("fieldRouteUrl").value.trim(),
-        youtubeUrl: document.getElementById("fieldYoutubeUrl").value.trim()
-      };
-
-      try {
-        await saveWalk(walkObj);
-        removeDraftPin();
-        selectWalk(id, true);
-        showToast(existingId ? "Wandeling bijgewerkt!" : "Nieuwe wandeling vastgepind!", "success");
-      } catch (err) {
-        console.error(err);
-        showToast("Opslaan mislukt. Controleer je verbinding.", "error");
-      }
-    });
-
-    // Verwijderen bevestigen via custom modal
-    document.getElementById("deleteWalkBtn").addEventListener("click", () => {
-      const id = document.getElementById("fieldId").value;
-      const walk = walks.find((w) => w.id === id);
-      if (!walk) return;
-      pendingDeleteId = id;
-      document.getElementById("confirmModalText").textContent = `Weet je zeker dat je "${walk.title}" wilt verwijderen?`;
-      document.getElementById("confirmModal").classList.remove("hidden");
-    });
-
-    document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
-      pendingDeleteId = null;
-      document.getElementById("confirmModal").classList.add("hidden");
-    });
-
-    document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
-      if (!pendingDeleteId) return;
-      const targetId = pendingDeleteId;
-      pendingDeleteId = null;
-      document.getElementById("confirmModal").classList.add("hidden");
-
-      try {
-        await removeWalk(targetId);
-        removeDraftPin();
-        if (selectedWalkId === targetId) {
-          selectedWalkId = walks[0]?.id || null;
-        }
-        renderMapMarkers();
-        selectWalk(selectedWalkId, false);
-        showToast("Wandeling verwijderd.", "info");
-      } catch (err) {
-        console.error(err);
-        showToast("Verwijderen mislukt.", "error");
-      }
-    });
-
-    // JSON Export voor backup of statische plaatsing op looplust.eu
-    document.getElementById("exportJsonBtn").addEventListener("click", () => {
-      const jsonStr = JSON.stringify(walks, null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `looplust-wandelingen-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("JSON-bestand met alle wandelingen gedownload.", "success");
-    });
-
-    // =========================================================================
-    // 9. EVENT LISTENERS VOOR UI CONTROLS
-    // =========================================================================
-    document.getElementById("toggleAdminBtn").addEventListener("click", () => {
-      const nextState = !isAdminMode;
-      setAdminMode(nextState);
-      if (nextState) {
-        openFormForNew();
-      }
-    });
-
-    document.getElementById("newWalkBtn").addEventListener("click", () => {
-      openFormForNew();
-    });
-
-    document.getElementById("cancelFormBtn").addEventListener("click", () => {
-      removeDraftPin();
-      switchTab("details");
-    });
-
-    document.getElementById("tabDetailsBtn").addEventListener("click", () => switchTab("details"));
-    document.getElementById("tabListBtn").addEventListener("click", () => switchTab("list"));
-    document.getElementById("tabFormBtn").addEventListener("click", () => switchTab("form"));
-
-    document.getElementById("searchInput").addEventListener("input", () => {
-      renderMapMarkers();
-      if (!document.getElementById("listView").classList.contains("hidden")) {
-        renderWalkList();
-      }
-    });
-
-    document.getElementById("distanceFilter").addEventListener("change", () => {
-      renderMapMarkers();
-      if (!document.getElementById("listView").classList.contains("hidden")) {
-        renderWalkList();
-      }
-    });
-
-    document.getElementById("vlogOnlyFilter").addEventListener("change", () => {
-      renderMapMarkers();
-      if (!document.getElementById("listView").classList.contains("hidden")) {
-        renderWalkList();
-      }
-    });
-
-    document.getElementById("fitAllBtn").addEventListener("click", fitMapToAllWalks);
-
-    // =========================================================================
-    // 10. INITIALISATIE (Cloud-opslag indien geconfigureerd, anders Demo-modus)
-    // =========================================================================
-    async function initApp() {
-      const badge = document.getElementById("storageBadge");
-      const badgeText = document.getElementById("storageBadgeText");
-
-      try {
-        if (typeof __firebase_config !== "undefined" && __firebase_config) {
-          const firebaseConfig = JSON.parse(__firebase_config);
-          const app = initializeApp(firebaseConfig);
-          auth = getAuth(app);
-          db = getFirestore(app);
-
-          if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-            const cred = await signInWithCustomToken(auth, __initial_auth_token);
-            currentUser = cred.user;
-          } else {
-            const cred = await signInAnonymously(auth);
-            currentUser = cred.user;
-          }
-
-          useCloudStorage = true;
-          badge.className = "inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200";
-          badge.querySelector("span").className = "w-2 h-2 rounded-full bg-brand-600";
-          badgeText.textContent = "Live gesynchroniseerd";
-
-          const walksCol = collection(db, "artifacts", appId, "public", "data", "walks");
-          onSnapshot(
-            walksCol,
-            (snapshot) => {
-              walks = snapshot.docs.map((d) => ({
-                ...d.data(),
-                id: d.id
-              }));
-
-              if (!selectedWalkId && walks.length > 0) {
-                selectWalk(walks[0].id, false);
-                fitMapToAllWalks();
-              } else {
-                renderMapMarkers();
-                renderWalkDetails();
-                renderWalkList();
-              }
-            },
-            (err) => {
-              console.error("Fout bij ophalen wandelingen:", err);
-              showToast("Kon live data niet laden; lokale sessie geactiveerd.", "error");
-              activateEmptyLocalState();
-            }
-          );
-          return;
-        }
-      } catch (err) {
-        console.warn("Geen externe cloudconfiguratie gevonden, start schoon:", err);
-      }
-
-      activateEmptyLocalState();
-    }
-
-    function activateEmptyLocalState() {
-      useCloudStorage = false;
-      const badge = document.getElementById("storageBadge");
-      const badgeText = document.getElementById("storageBadgeText");
-      badge.className = "inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200";
-      badge.querySelector("span").className = "w-2 h-2 rounded-full bg-brand-600";
-      badgeText.textContent = "Klaar voor gebruik";
-
-      walks = [];
-      selectedWalkId = null;
-      renderMapMarkers();
-      renderWalkDetails();
-      renderWalkList();
-    }
-
-    initApp();
-  </script>
+    ${yt ? `<h3>Wandelvlog</h3><div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${yt}" title="Vlog: ${esc(w.title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="picture-in-picture; fullscreen" allowfullscreen></iframe></div><a href="${esc(w.youtubeUrl)}" target="_blank" rel="noopener">Open op YouTube</a>`
+      : w.youtubeUrl ? `<a class="btn" href="${esc(w.youtubeUrl)}" target="_blank" rel="noopener">Bekijk vlog op YouTube</a>` : ""}`;
+  $("editBtn")?.addEventListener("click", () => openForm(w));
+}
+function renderList() {
+  const list = filtered();
+  $("pane-list").innerHTML = list.length ? list.map(w => `
+    <button type="button" class="item ${w.id === selectedId ? "on" : ""}" data-id="${esc(w.id)}">
+      <strong>${esc(w.title)}</strong>${w.youtubeUrl ? " ▶" : ""}<br>
+      <small>${w.distanceKm} km${w.duration ? " • " + esc(w.duration) : ""}${w.terrain ? " • " + esc(w.terrain) : ""}</small>
+    </button>`).join("") : `<div class="empty">${walks.length ? "Geen wandelingen met deze filters." : "Nog geen wandelingen toegevoegd."}</div>`;
+}
+$("pane-list").addEventListener("click", e => { const b = e.target.closest(".item"); if (b) select(b.dataset.id, true); });
+
+function select(id, pan) {
+  selectedId = id; removeDraft();
+  if (decodeURIComponent(location.hash.slice(1)) !== id) location.hash = id;
+  refresh(); switchTab("details");
+  const w = walks.find(x => x.id === id);
+  if (w && pan) map.setView(w.startCoords, Math.max(map.getZoom(), 13));
+}
+addEventListener("hashchange", () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id === (selectedId || "")) return;
+  if (!id) { selectedId = null; refresh(); } else if (walks.some(w => w.id === id)) select(id, true);
+});
+
+function onWalks(list) {
+  walks = list.map(normalizeWalk).filter(Boolean).sort((a, b) => (b.walkedDate || "").localeCompare(a.walkedDate || ""));
+  if (selectedId && !walks.some(w => w.id === selectedId)) selectedId = null;
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!selectedId && walks.some(w => w.id === h)) selectedId = h;
+  refresh();
+  if (!fitted && walks.length) { fitted = true; const s = walks.find(w => w.id === selectedId); s ? map.setView(s.startCoords, 13) : fitAll(); }
+}
+
+// ============ Beheer ============
+function setAdmin(on) {
+  isAdmin = on; $("adminBar").hidden = !on; $("addBtn").hidden = !on;
+  $("adminBtn").textContent = on ? (cloud ? "Uitloggen" : "Beheer sluiten") : (cloud ? "Inloggen" : "Beheer");
+  if (!on) removeDraft();
+  switchTab(on ? (document.querySelector(".tabs .on")?.id.slice(4) || "details") : "details");
+  renderDetails();
+}
+$("adminBtn").onclick = () => {
+  if (isAdmin) { cloud ? cloud.logout() : setAdmin(false); }
+  else if (cloud) { $("lErr").textContent = ""; $("login").showModal(); }
+  else setAdmin(true);
+};
+$("addBtn").onclick = () => openForm();
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try { await cloud.login($("lEmail").value, $("lPass").value); $("lPass").value = ""; $("login").close(); }
+  catch { $("lErr").textContent = "Inloggen mislukt. Controleer je e-mailadres en wachtwoord."; }
+});
+$("lCancel").onclick = () => $("login").close();
+
+const f = Object.fromEntries(["title", "lat", "lng", "km", "dur", "terrain", "date", "summary", "route", "yt"].map(k => [k, $("f_" + k)]));
+function draft(lat, lng) {
+  if (draftM) draftM.setLatLng([lat, lng]);
+  else draftM = L.marker([lat, lng], { icon: L.divIcon({ className: "", html: '<div class="draft"></div>', iconSize: [20, 20] }), interactive: false }).addTo(map);
+}
+function removeDraft() { if (draftM) { draftM.remove(); draftM = null; } }
+function setCoords(lat, lng, zoom) {
+  f.lat.value = (+lat).toFixed(5); f.lng.value = (+lng).toFixed(5); draft(lat, lng);
+  zoom ? map.setView([lat, lng], zoom) : map.panTo([lat, lng]);
+}
+function openForm(w = null, lat = null, lng = null) {
+  $("formTitle").textContent = w ? "Wandeling bewerken" : "Nieuwe wandeling";
+  $("f_id").value = w?.id || ""; $("loc").value = "";
+  f.title.value = w?.title || ""; f.km.value = w?.distanceKm ?? ""; f.dur.value = w?.duration || "";
+  f.terrain.value = w?.terrain || ""; f.date.value = w ? w.walkedDate : today();
+  f.summary.value = w?.summary || ""; f.route.value = w?.routeUrl || ""; f.yt.value = w?.youtubeUrl || "";
+  f.lat.value = w ? w.startCoords[0] : lat !== null ? lat.toFixed(5) : "";
+  f.lng.value = w ? w.startCoords[1] : lng !== null ? lng.toFixed(5) : "";
+  $("delBtn").hidden = !w;
+  if (w) draft(...w.startCoords); else if (lat !== null) draft(lat, lng); else removeDraft();
+  switchTab("form");
+}
+$("closeForm").onclick = () => { removeDraft(); switchTab("details"); };
+["lat", "lng"].forEach(k => f[k].addEventListener("input", () => {
+  const la = parseFloat(f.lat.value), ln = parseFloat(f.lng.value);
+  if (isFinite(la) && isFinite(ln)) { draft(la, ln); map.panTo([la, ln]); }
+}));
+map.on("click", e => {
+  if (!isAdmin) return;
+  if ($("pane-form").hidden) openForm(null, e.latlng.lat, e.latlng.lng); else setCoords(e.latlng.lat, e.latlng.lng);
+});
+
+async function findPlace() {
+  const q = $("loc").value.trim();
+  if (!q) return toast("Typ eerst een plaats, adres of bosgebied.");
+  try {
+    const r = await fetch("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&q=" + encodeURIComponent(q));
+    const d = (await r.json()).response?.docs?.[0], m = d?.centroide_ll?.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
+    if (!m) return toast("Niets gevonden. Klik op de kaart om het startpunt te kiezen.", "error");
+    setCoords(+m[2], +m[1], 14); toast("Gevonden: " + d.weergavenaam, "success");
+  } catch { toast("Zoeken mislukt. Klik op de kaart om het startpunt te kiezen.", "error"); }
+}
+$("locBtn").onclick = findPlace;
+$("loc").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); findPlace(); } });
+
+$("pane-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const w = normalizeWalk({
+    id: $("f_id").value || crypto.randomUUID(), title: f.title.value, startCoords: [f.lat.value, f.lng.value],
+    distanceKm: f.km.value, duration: f.dur.value, terrain: f.terrain.value, walkedDate: f.date.value,
+    summary: f.summary.value, routeUrl: f.route.value, youtubeUrl: f.yt.value, updatedAt: Date.now()
+  });
+  if (!w) return toast("Controleer titel, coördinaten en afstand.", "error");
+  if ((f.route.value.trim() && !w.routeUrl) || (f.yt.value.trim() && !w.youtubeUrl)) return toast("Links moeten beginnen met http:// of https://.", "error");
+  try { await store.save(w); select(w.id, true); toast("Wandeling opgeslagen.", "success"); }
+  catch (err) { console.error(err); toast("Opslaan mislukt. Ben je nog ingelogd?", "error"); }
+});
+
+$("delBtn").onclick = () => {
+  const w = walks.find(x => x.id === $("f_id").value); if (!w) return;
+  pendingDelete = w.id; $("confirmText").textContent = `"${w.title}" wordt definitief verwijderd.`;
+  $("confirm").returnValue = ""; $("confirm").showModal();
+};
+$("confirm").addEventListener("close", async e => {
+  if (e.target.returnValue !== "yes" || !pendingDelete) return;
+  const id = pendingDelete; pendingDelete = null;
+  try { await store.remove(id); removeDraft(); if (selectedId === id) { selectedId = null; location.hash = ""; } switchTab("details"); refresh(); toast("Wandeling verwijderd.", "info"); }
+  catch (err) { console.error(err); toast("Verwijderen mislukt. Ben je nog ingelogd?", "error"); }
+});
+
+$("exportBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(walks, null, 2)], { type: "application/json" }));
+  a.download = `wandelingen-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("impFile").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    const arr = JSON.parse(await file.text()); if (!Array.isArray(arr)) throw new Error("geen lijst");
+    const ok = arr.map(normalizeWalk).filter(Boolean);
+    for (const w of ok) await store.save(w);
+    toast(`${ok.length} van ${arr.length} wandelingen geïmporteerd.`, "success");
+  } catch (err) { console.error(err); toast("Import mislukt. Controleer het bestand en je login.", "error"); }
+});
+
+// ============ Filters en tabs ============
+["q", "dist", "vlog"].forEach(id => $(id).addEventListener("input", refresh));
+$("fitBtn").onclick = fitAll;
+["details", "list", "form"].forEach(t => $("tab-" + t).onclick = () => switchTab(t));
+
+// ============ Start ============
+async function init() {
+  switchTab("details");
+  if (FIREBASE_CONFIG.apiKey) {
+    try {
+      cloud = await createCloud(); store = cloud;
+      setBadge("ok", "Live gesynchroniseerd");
+      cloud.onAuth(u => setAdmin(!!u));
+      cloud.subscribe(onWalks, err => { console.error(err); toast("Kon de wandelingen niet laden.", "error"); });
+      return;
+    } catch (err) { console.warn(err); cloud = null; store = local; setBadge("warn", "Firebase niet bereikbaar: alleen lokaal"); }
+  } else setBadge("warn", "Alleen in deze browser");
+  local.subscribe(onWalks);
+}
+init();
+</script>
 </body>
 </html>
