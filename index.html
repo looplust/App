@@ -378,12 +378,13 @@ function renderDetails() {
   $("editBtn")?.addEventListener("click", () => { if (discardOk()) openForm(w); });
 }
 function renderList() {
-  const list = filtered();
-  $("pane-list").innerHTML = list.length ? list.map(w => `
+  const list = filtered(), q = $("q").value.trim();
+  const head = q && walks.length ? `<div class="mu" role="status">${list.length} van ${walks.length} wandelingen voor "${esc(q)}"</div>` : "";
+  $("pane-list").innerHTML = head + (list.length ? list.map(w => `
     <button type="button" class="item ${w.id === selectedId ? "on" : ""}" data-id="${esc(w.id)}">
       <strong>${esc(w.title)}</strong>${w.youtubeUrl ? " ▶" : ""}<br>
       <small>${w.distanceKm} km${w.duration ? " • " + esc(w.duration) : ""}${w.terrain ? " • " + esc(w.terrain) : ""}${w.rating ? " • " + posts(w.rating) : ""}</small>
-    </button>`).join("") : `<div class="empty">${walks.length ? "Geen wandelingen met deze filters." : "Nog geen wandelingen toegevoegd."}</div>`;
+    </button>`).join("") : `<div class="empty">${walks.length ? "Geen wandelingen met deze filters." : "Nog geen wandelingen toegevoegd."}</div>`);
 }
 $("pane-list").addEventListener("click", e => { const b = e.target.closest(".item"); if (b) select(b.dataset.id, true); });
 
@@ -538,7 +539,20 @@ $("impFile").addEventListener("change", async e => {
 });
 
 // ============ Filters en tabs ============
-["q", "dist", "terr", "vlog"].forEach(id => $(id).addEventListener("input", refresh));
+["dist", "terr", "vlog"].forEach(id => $(id).addEventListener("input", refresh));
+// Zoeken: toon de treffers meteen als lijst en zoom de kaart erop
+let zoomTimer;
+$("q").addEventListener("input", () => {
+  refresh();
+  if ($("pane-form").hidden) switchTab("list"); // open invoerformulier niet wegklikken
+  clearTimeout(zoomTimer); zoomTimer = setTimeout(fitAll, 400);
+});
+$("q").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault(); clearTimeout(zoomTimer);
+  const hits = filtered(); if (hits.length === 1) select(hits[0].id, true); else fitAll();
+  e.target.blur(); // sluit het toetsenbord op de telefoon
+});
 $("fitBtn").onclick = fitAll;
 ["details", "list", "form"].forEach(t => $("tab-" + t).onclick = () => switchTab(t));
 
