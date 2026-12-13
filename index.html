@@ -27,6 +27,10 @@ input[type=checkbox]{width:auto}
 .bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;width:100%}
 .bar input[type=search]{flex:1;min-width:180px}.bar select{width:auto}
 .badge{font-size:.75rem;font-weight:600;padding:.2rem .7rem;border-radius:99px;border:1px solid;text-decoration:none}
+#adminBar .btn{color:var(--g2)}
+#tagBar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;width:100%}
+#tagBar button{border:1px solid #c0d9ca;background:var(--gl);color:var(--g2);border-radius:99px;padding:.15rem .7rem;font-size:.8rem;font-weight:600;cursor:pointer}
+#tagBar button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
 .ok{background:var(--gl);color:var(--g);border-color:#c0d9ca}
 .warn{background:#fffbeb;color:#92400e;border-color:#fde68a}
 #adminBar{background:var(--g2);color:#fff;padding:.5rem 1rem;font-size:.85rem;flex-wrap:wrap}
@@ -65,9 +69,6 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 .yt{background:#dc2626;border-color:#dc2626;color:#fff}.yt:hover{background:#b91c1c}
 .posts svg{height:1.3em;width:.65em;vertical-align:middle}
 .th{display:block;width:160px;border-radius:.4rem;margin-bottom:.3rem}
-.rc{border-top:1px solid var(--bd);padding:.5rem 0}.rc p{margin:.2rem 0;white-space:pre-line}.pend{opacity:.7}
-#rf{display:grid;gap:.4rem;margin-top:.6rem}
-.hp{position:absolute;left:-9999px}
 @media(max-width:800px){
   html,body{height:auto}
   body{display:block;min-height:100dvh}
@@ -88,7 +89,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
   <button class="btn pri" id="addBtn" hidden>+ Wandeling</button>
   <button class="btn" id="adminBtn">Beheer</button>
   <div class="bar">
-    <input type="search" id="q" aria-label="Zoek wandelingen" placeholder="Zoek op titel, omgeving of omschrijving…">
+    <input type="search" id="q" aria-label="Zoek wandelingen" placeholder="Zoek op titel, omgeving, omschrijving of tag…">
     <select id="dist" aria-label="Filter op afstand">
       <option value="all">Alle afstanden</option><option value="short">Kort (&lt; 7 km)</option>
       <option value="medium">Middel (7–14 km)</option><option value="long">Lang (&gt; 14 km)</option>
@@ -97,12 +98,13 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
     <label><input type="checkbox" id="vlog"> Met vlog</label>
     <button class="btn" id="fitBtn">Toon alle (<span id="cnt">0</span>)</button>
   </div>
+  <div id="tagBar" role="group" aria-label="Filter op tags" hidden></div>
 </header>
 
 <div id="adminBar" class="row" hidden>
   <span>Beheer actief: klik op de kaart om een startpunt te plaatsen.</span>
   <span>
-    <label class="btn">Importeer JSON<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+    <button class="btn" id="impBtn">Importeer JSON</button><input type="file" id="impFile" accept=".json,application/json" hidden>
     <button class="btn" id="exportBtn">Exporteer JSON</button>
   </span>
 </div>
@@ -136,7 +138,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
       <label for="f_date">Gelopen op</label><input id="f_date" type="date">
       <label for="f_summary">Omschrijving</label><textarea id="f_summary" rows="4" maxlength="4000"></textarea>
       <label for="f_route">Link naar route-info</label><input id="f_route" type="url" placeholder="https://">
-      <label for="f_by">Route gemaakt door</label><input id="f_by" maxlength="80">
+      <label for="f_tags">Tags (scheid met komma's)</label><input id="f_tags" maxlength="300" placeholder="bijv. hond mee, heide, horeca">
       <label for="f_yt">YouTube-vlog (optioneel)</label><input id="f_yt" type="url" placeholder="https://">
       <div class="row" style="margin-top:1rem">
         <button class="btn pri" style="flex:1">Wandeling opslaan</button>
@@ -153,6 +155,14 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
     <h2 id="cTitle">Wandeling verwijderen?</h2>
     <p id="confirmText"></p>
     <div class="row"><button class="btn" value="no">Annuleren</button><button class="btn dng" value="yes">Ja, verwijderen</button></div>
+  </form>
+</dialog>
+
+<dialog id="overwrite" aria-labelledby="oTitle">
+  <form method="dialog">
+    <h2 id="oTitle">Bestaande wandelingen overschrijven?</h2>
+    <p id="overwriteText"></p>
+    <div class="row"><button class="btn" value="no">Annuleren</button><button class="btn" value="new">Alleen nieuwe</button><button class="btn dng" value="all">Overschrijven</button></div>
   </form>
 </dialog>
 
@@ -196,6 +206,16 @@ function ytId(url) {
   } catch { return null; }
 }
 
+// Tags: lijst of tekst met komma's; dubbele (ook met andere hoofdletters) vallen weg
+function parseTags(v) {
+  const seen = new Map();
+  for (const x of Array.isArray(v) ? v : String(v ?? "").split(",")) {
+    const t = String(x ?? "").trim().replace(/^#+/, "").replace(/\s+/g, " ").slice(0, 40);
+    if (t && !seen.has(norm(t))) seen.set(norm(t), t);
+  }
+  return [...seen.values()].slice(0, 15);
+}
+
 // Alle data (lokaal, Firestore, import) gaat door deze functie: types en URL's worden afgedwongen
 function normalizeWalk(r) {
   if (!r || typeof r !== "object") return null;
@@ -207,7 +227,8 @@ function normalizeWalk(r) {
     duration: s(r.duration, 40), terrain: s(r.terrain, 60),
     walkedDate: /^\d{4}-\d{2}-\d{2}$/.test(r.walkedDate) ? r.walkedDate : "",
     summary: s(r.summary, 4000), routeUrl: safeUrl(r.routeUrl), youtubeUrl: safeUrl(r.youtubeUrl),
-    routeBy: s(r.routeBy, 80), rating: Math.min(5, Math.max(0, parseInt(r.rating) || 0)),
+    // Oude wandelingen zonder tags: de vroegere "gemaakt door"-waarde wordt de eerste tag
+    tags: parseTags(r.tags ?? r.routeBy), rating: Math.min(5, Math.max(0, parseInt(r.rating) || 0)),
     updatedAt: Number(r.updatedAt) || 0
   };
 }
@@ -219,6 +240,23 @@ function fillTerrains() {
   sel.innerHTML = '<option value="">Alle omgevingen</option>' + t.map(x => `<option>${esc(x)}</option>`).join("");
   sel.value = t.includes(cur) ? cur : ""; sel.hidden = !t.length;
 }
+
+const activeTags = new Set(); // genormaliseerde tagnamen
+function fillTags() {
+  const all = new Map();
+  for (const w of walks) for (const t of w.tags) if (!all.has(norm(t))) all.set(norm(t), t);
+  for (const k of activeTags) if (!all.has(k)) activeTags.delete(k);
+  const bar = $("tagBar");
+  bar.innerHTML = '<span class="mu">Tags:</span>' + [...all].sort((a, b) => a[1].localeCompare(b[1], "nl"))
+    .map(([k, t]) => `<button type="button" data-tag="${esc(k)}" aria-pressed="${activeTags.has(k)}">${esc(t)}</button>`).join("");
+  bar.hidden = !all.size;
+}
+$("tagBar").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const k = b.dataset.tag, on = !activeTags.has(k);
+  on ? activeTags.add(k) : activeTags.delete(k);
+  b.setAttribute("aria-pressed", on); refresh();
+});
 
 // ============ Opslag-adapters (zelfde interface: subscribe / save / remove) ============
 const local = {
@@ -233,15 +271,11 @@ const local = {
 async function createCloud() {
   const b = "https://www.gstatic.com/firebasejs/11.6.1/";
   const [{ initializeApp }, A, F] = await Promise.all([import(b + "firebase-app.js"), import(b + "firebase-auth.js"), import(b + "firebase-firestore.js")]);
-  const app = initializeApp(FIREBASE_CONFIG), auth = A.getAuth(app), db = F.getFirestore(app), col = F.collection(db, "walks"), rcol = F.collection(db, "reactions");
+  const app = initializeApp(FIREBASE_CONFIG), auth = A.getAuth(app), db = F.getFirestore(app), col = F.collection(db, "walks");
   return {
     subscribe: (cb, onErr) => F.onSnapshot(col, s => cb(s.docs.map(d => ({ ...d.data(), id: d.id }))), onErr),
     save: w => F.setDoc(F.doc(col, w.id), { ...w, updatedAt: Date.now() }),
     remove: id => F.deleteDoc(F.doc(col, id)),
-    reactions: (id, all, cb, err) => F.onSnapshot(F.query(rcol, F.where("walkId", "==", id), ...(all ? [] : [F.where("approved", "==", true)])), s => cb(s.docs.map(d => ({ ...d.data(), id: d.id }))), err),
-    addReaction: r => F.addDoc(rcol, r),
-    approveReaction: id => F.updateDoc(F.doc(rcol, id), { approved: true }),
-    removeReaction: id => F.deleteDoc(F.doc(rcol, id)),
     onAuth: cb => A.onAuthStateChanged(auth, cb),
     login: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
     logout: () => A.signOut(auth)
@@ -249,7 +283,7 @@ async function createCloud() {
 }
 
 // ============ State ============
-let walks = [], selectedId = null, isAdmin = false, store = local, cloud = null, pendingDelete = null, fitted = false, shown = "", draftM = null, unsubR = null;
+let walks = [], selectedId = null, isAdmin = false, store = local, cloud = null, pendingDelete = null, fitted = false, shown = "", draftM = null, dirty = false;
 
 // ============ Kaart ============
 const map = L.map("map").setView([52.18, 5.55], 8);
@@ -292,7 +326,9 @@ function filtered() {
     const k = w.distanceKm;
     if ((v && !w.youtubeUrl) || (te && w.terrain !== te)) return false;
     if ((d === "short" && k >= 7) || (d === "medium" && (k < 7 || k > 14)) || (d === "long" && k <= 14)) return false;
-    return !q || norm(`${w.title} ${w.terrain} ${w.summary}`).includes(q);
+    const own = w.tags.map(norm);
+    if (![...activeTags].every(t => own.includes(t))) return false;
+    return !q || norm(`${w.title} ${w.terrain} ${w.summary} ${w.tags.join(" ")}`).includes(q);
   });
 }
 function refresh() {
@@ -311,7 +347,7 @@ function switchTab(n) {
 function renderDetails() {
   const w = walks.find(x => x.id === selectedId), el = $("pane-details");
   const key = [selectedId, w?.updatedAt, isAdmin, walks.length > 0].join("|");
-  if (key === shown) return; shown = key; unsubR?.(); unsubR = null;
+  if (key === shown) return; shown = key;
   if (!w) {
     el.innerHTML = `<div class="empty"><h2>${walks.length ? "Kies een startpunt op de kaart" : "Nog geen wandelingen"}</h2><p>${walks.length ? "Klik op een pin voor details, route-info en een eventuele vlog." : isAdmin ? "Klik op de kaart of op '+ Wandeling' om een startpunt toe te voegen." : "Er zijn nog geen wandelingen toegevoegd."}</p></div>`;
     return;
@@ -321,6 +357,7 @@ function renderDetails() {
     <div class="mu">${w.walkedDate ? "Gelopen op " + esc(dateNl(w.walkedDate)) : ""}</div>
     <div class="row"><h2>${esc(w.title)}</h2>${isAdmin ? '<button class="btn" id="editBtn">Bewerken</button>' : ""}</div>
     <div class="chips"><span>📏 ${w.distanceKm} km</span>${w.duration ? `<span>⏱️ ${esc(w.duration)}</span>` : ""}${w.terrain ? `<span>🌲 ${esc(w.terrain)}</span>` : ""}</div>
+    ${w.tags.length ? `<div class="chips">${w.tags.map(t => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
     ${w.rating ? `<div class="mu">Beoordeling ${posts(w.rating)}</div>` : ""}
     ${yt ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&amp;mute=1&amp;playsinline=1&amp;rel=0" title="Vlog: ${esc(w.title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
       <div class="row"><a href="${esc(w.youtubeUrl)}" target="_blank" rel="noopener">Open op YouTube</a><a class="btn yt" href="${sub}" target="_blank" rel="noopener">▶ Abonneer</a></div>`
@@ -328,17 +365,9 @@ function renderDetails() {
     <p class="sum">${esc(w.summary) || "Geen beschrijving."}</p>
     <div class="acts">
       ${w.routeUrl ? `<a class="btn pri" href="${esc(w.routeUrl)}" target="_blank" rel="noopener">Bekijk route-info</a>` : ""}
-      ${w.routeBy ? `<div class="mu">Route gemaakt door ${esc(w.routeBy)}</div>` : ""}
       <a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=${la},${ln}" target="_blank" rel="noopener">Navigeer naar startpunt</a>
-    </div>
-    ${cloud ? '<div id="reacts"><h3>Reacties</h3><div id="rlist"></div><form id="rf"><input name="name" placeholder="Je naam (optioneel)" maxlength="60" aria-label="Naam"><textarea name="text" required maxlength="500" rows="3" placeholder="Laat een reactie achter…" aria-label="Reactie"></textarea><input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn pri">Plaats reactie</button></form></div>' : ""}`;
-  $("editBtn")?.addEventListener("click", () => openForm(w));
-  if (cloud) unsubR = cloud.reactions(w.id, isAdmin, drawReacts, console.error);
-}
-function drawReacts(list) {
-  const el = $("rlist"); if (!el) return;
-  list.sort((a, b) => b.createdAt - a.createdAt);
-  el.innerHTML = list.length ? list.map(r => `<div class="rc${r.approved ? "" : " pend"}"><strong>${esc(r.name || "Anoniem")}</strong> <span class="mu">${esc(new Date(r.createdAt).toLocaleDateString("nl-NL"))}${r.approved ? "" : " • wacht op goedkeuring"}</span><p>${esc(r.text)}</p>${isAdmin ? `${r.approved ? "" : `<button class="btn" data-ra="ok" data-id="${esc(r.id)}">Goedkeuren</button> `}<button class="btn dng" data-ra="del" data-id="${esc(r.id)}">Verwijder</button>` : ""}</div>`).join("") : '<p class="mu">Nog geen reacties.</p>';
+    </div>`;
+  $("editBtn")?.addEventListener("click", () => { if (discardOk()) openForm(w); });
 }
 function renderList() {
   const list = filtered();
@@ -366,6 +395,7 @@ addEventListener("hashchange", () => {
 function onWalks(list) {
   walks = list.map(normalizeWalk).filter(Boolean).sort((a, b) => (b.walkedDate || "").localeCompare(a.walkedDate || ""));
   fillTerrains();
+  fillTags();
   if (selectedId && !walks.some(w => w.id === selectedId)) selectedId = null;
   const h = decodeURIComponent(location.hash.slice(1));
   if (!selectedId && walks.some(w => w.id === h)) selectedId = h;
@@ -382,11 +412,14 @@ function setAdmin(on) {
   renderDetails();
 }
 $("adminBtn").onclick = () => {
-  if (isAdmin) { cloud ? cloud.logout() : setAdmin(false); }
+  if (isAdmin) { if (!discardOk()) return; dirty = false; cloud ? cloud.logout() : setAdmin(false); }
   else if (cloud) { $("lErr").textContent = ""; $("login").showModal(); }
   else setAdmin(true);
 };
-$("addBtn").onclick = () => openForm();
+const discardOk = () => !dirty || confirm("Je hebt invoer die nog niet is opgeslagen. Weggooien?");
+addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+$("pane-form").addEventListener("input", e => { if (e.target.id !== "loc") dirty = true; });
+$("addBtn").onclick = () => { if (discardOk()) openForm(); };
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
   try { await cloud.login($("lEmail").value, $("lPass").value); $("lPass").value = ""; $("login").close(); }
@@ -394,7 +427,7 @@ $("loginForm").addEventListener("submit", async e => {
 });
 $("lCancel").onclick = () => $("login").close();
 
-const f = Object.fromEntries(["title", "lat", "lng", "km", "dur", "terrain", "date", "summary", "route", "yt", "rating", "by"].map(k => [k, $("f_" + k)]));
+const f = Object.fromEntries(["title", "lat", "lng", "km", "dur", "terrain", "date", "summary", "route", "yt", "rating", "tags"].map(k => [k, $("f_" + k)]));
 function draft(lat, lng) {
   if (draftM) draftM.setLatLng([lat, lng]);
   else draftM = L.marker([lat, lng], { icon: L.divIcon({ className: "", html: '<div class="draft"></div>', iconSize: [20, 20] }), interactive: false }).addTo(map);
@@ -405,25 +438,30 @@ function setCoords(lat, lng, zoom) {
   zoom ? map.setView([lat, lng], zoom) : map.panTo([lat, lng]);
 }
 function openForm(w = null, lat = null, lng = null) {
+  dirty = false;
   $("formTitle").textContent = w ? "Wandeling bewerken" : "Nieuwe wandeling";
   $("f_id").value = w?.id || ""; $("loc").value = "";
   f.title.value = w?.title || ""; f.km.value = w?.distanceKm ?? ""; f.dur.value = w?.duration || "";
   f.terrain.value = w?.terrain || ""; f.date.value = w ? w.walkedDate : today();
-  f.summary.value = w?.summary || ""; f.route.value = w?.routeUrl || ""; f.yt.value = w?.youtubeUrl || ""; f.rating.value = w?.rating ?? 0; f.by.value = w?.routeBy || "";
+  f.summary.value = w?.summary || ""; f.route.value = w?.routeUrl || ""; f.yt.value = w?.youtubeUrl || ""; f.rating.value = w?.rating ?? 0; f.tags.value = (w?.tags || []).join(", ");
   f.lat.value = w ? w.startCoords[0] : lat !== null ? lat.toFixed(5) : "";
   f.lng.value = w ? w.startCoords[1] : lng !== null ? lng.toFixed(5) : "";
   $("delBtn").hidden = !w;
   if (w) draft(...w.startCoords); else if (lat !== null) draft(lat, lng); else removeDraft();
   switchTab("form");
 }
-$("closeForm").onclick = () => { removeDraft(); switchTab("details"); };
+$("closeForm").onclick = () => { if (!discardOk()) return; dirty = false; $("f_id").value = ""; $("pane-form").reset(); removeDraft(); switchTab("details"); };
 ["lat", "lng"].forEach(k => f[k].addEventListener("input", () => {
   const la = parseFloat(f.lat.value), ln = parseFloat(f.lng.value);
   if (isFinite(la) && isFinite(ln)) { draft(la, ln); map.panTo([la, ln]); }
 }));
 map.on("click", e => {
   if (!isAdmin) return;
-  if ($("pane-form").hidden) openForm(null, e.latlng.lat, e.latlng.lng); else setCoords(e.latlng.lat, e.latlng.lng);
+  if (!$("pane-form").hidden) { setCoords(e.latlng.lat, e.latlng.lng); dirty = true; }
+  else if (dirty) { // terug naar de openstaande invoer, niets overschrijven
+    switchTab("form"); if (f.lat.value && f.lng.value) draft(+f.lat.value, +f.lng.value);
+    toast("Je invoer staat er nog. Klik opnieuw om het startpunt te verplaatsen.");
+  } else openForm(null, e.latlng.lat, e.latlng.lng);
 });
 
 async function findPlace() {
@@ -433,7 +471,7 @@ async function findPlace() {
     const r = await fetch("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&q=" + encodeURIComponent(q));
     const d = (await r.json()).response?.docs?.[0], m = d?.centroide_ll?.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
     if (!m) return toast("Niets gevonden. Klik op de kaart om het startpunt te kiezen.", "error");
-    setCoords(+m[2], +m[1], 14); toast("Gevonden: " + d.weergavenaam, "success");
+    setCoords(+m[2], +m[1], 14); dirty = true; toast("Gevonden: " + d.weergavenaam, "success");
   } catch { toast("Zoeken mislukt. Klik op de kaart om het startpunt te kiezen.", "error"); }
 }
 $("locBtn").onclick = findPlace;
@@ -444,11 +482,11 @@ $("pane-form").addEventListener("submit", async e => {
   const w = normalizeWalk({
     id: $("f_id").value || crypto.randomUUID(), title: f.title.value, startCoords: [f.lat.value, f.lng.value],
     distanceKm: f.km.value, duration: f.dur.value, terrain: f.terrain.value, walkedDate: f.date.value,
-    summary: f.summary.value, routeUrl: f.route.value, youtubeUrl: f.yt.value, rating: f.rating.value, routeBy: f.by.value, updatedAt: Date.now()
+    summary: f.summary.value, routeUrl: f.route.value, youtubeUrl: f.yt.value, rating: f.rating.value, tags: f.tags.value, updatedAt: Date.now()
   });
   if (!w) return toast("Controleer titel, coördinaten en afstand.", "error");
   if ((f.route.value.trim() && !w.routeUrl) || (f.yt.value.trim() && !w.youtubeUrl)) return toast("Links moeten beginnen met http:// of https://.", "error");
-  try { await store.save(w); select(w.id, true); toast("Wandeling opgeslagen.", "success"); }
+  try { await store.save(w); dirty = false; $("f_id").value = w.id; $("delBtn").hidden = false; $("formTitle").textContent = "Wandeling bewerken"; select(w.id, true); toast("Wandeling opgeslagen.", "success"); }
   catch (err) { console.error(err); toast("Opslaan mislukt. Ben je nog ingelogd?", "error"); }
 });
 
@@ -460,7 +498,7 @@ $("delBtn").onclick = () => {
 $("confirm").addEventListener("close", async e => {
   if (e.target.returnValue !== "yes" || !pendingDelete) return;
   const id = pendingDelete; pendingDelete = null;
-  try { await store.remove(id); removeDraft(); if (selectedId === id) { selectedId = null; location.hash = ""; } switchTab("details"); refresh(); toast("Wandeling verwijderd.", "info"); }
+  try { await store.remove(id); dirty = false; $("pane-form").reset(); $("f_id").value = ""; removeDraft(); if (selectedId === id) { selectedId = null; location.hash = ""; } switchTab("details"); refresh(); toast("Wandeling verwijderd.", "info"); }
   catch (err) { console.error(err); toast("Verwijderen mislukt. Ben je nog ingelogd?", "error"); }
 });
 
@@ -469,30 +507,26 @@ $("exportBtn").onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(walks, null, 2)], { type: "application/json" }));
   a.download = `wandelingen-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
+$("impBtn").onclick = () => $("impFile").click();
+function askOverwrite(text) {
+  const d = $("overwrite"); $("overwriteText").textContent = text; d.returnValue = ""; d.showModal();
+  return new Promise(res => d.addEventListener("close", () => res(d.returnValue), { once: true }));
+}
 $("impFile").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
   try {
     const arr = JSON.parse(await file.text()); if (!Array.isArray(arr)) throw new Error("geen lijst");
     const ok = arr.map(normalizeWalk).filter(Boolean);
-    for (const w of ok) await store.save(w);
-    toast(`${ok.length} van ${arr.length} wandelingen geïmporteerd.`, "success");
+    const have = new Set(walks.map(w => w.id)), dup = ok.filter(w => have.has(w.id)).length;
+    let todo = ok;
+    if (dup) {
+      const choice = await askOverwrite(`${dup} van de ${ok.length} wandelingen in dit bestand bestaan al. Overschrijven vervangt de huidige gegevens.`);
+      if (choice !== "all" && choice !== "new") return;
+      if (choice === "new") todo = ok.filter(w => !have.has(w.id));
+    }
+    for (const w of todo) await store.save(w);
+    toast(`${todo.length} van ${arr.length} wandelingen geïmporteerd.`, "success");
   } catch (err) { console.error(err); toast("Import mislukt. Controleer het bestand en je login.", "error"); }
-});
-
-$("pane-details").addEventListener("submit", async e => {
-  if (e.target.id !== "rf") return;
-  e.preventDefault();
-  const d = new FormData(e.target), text = String(d.get("text")).trim().slice(0, 500);
-  if (d.get("website") || !text) return e.target.reset();
-  try {
-    await cloud.addReaction({ walkId: selectedId, name: String(d.get("name")).trim().slice(0, 60), text, approved: false, createdAt: Date.now() });
-    e.target.reset(); toast("Bedankt! Je reactie verschijnt zodra Looplust hem goedkeurt.", "success");
-  } catch (err) { console.error(err); toast("Reactie plaatsen mislukt. Probeer het later opnieuw.", "error"); }
-});
-$("pane-details").addEventListener("click", async e => {
-  const b = e.target.closest("[data-ra]"); if (!b) return;
-  try { b.dataset.ra === "ok" ? await cloud.approveReaction(b.dataset.id) : await cloud.removeReaction(b.dataset.id); }
-  catch (err) { console.error(err); toast("Actie mislukt.", "error"); }
 });
 
 // ============ Filters en tabs ============
