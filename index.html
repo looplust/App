@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wandelkaart – Looplust.eu</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
@@ -68,18 +68,48 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 .draft{width:20px;height:20px;border-radius:50%;background:var(--g);border:2px solid #fff}
 @media(prefers-reduced-motion:no-preference){.draft{animation:p 1.6s infinite}}
 @keyframes p{0%{box-shadow:0 0 0 0 #3a9a28b3}70%{box-shadow:0 0 0 12px #3a9a2800}}
-@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:42% 1fr;padding:.6rem}}
 .logo img{display:block;height:40px;width:auto}
 .yt{background:#dc2626;border-color:#dc2626;color:#fff}.yt:hover{background:#b91c1c}
 .posts svg{height:1.3em;width:.65em;vertical-align:middle}
 .th{display:block;width:160px;border-radius:.4rem;margin-bottom:.3rem}
+#grip,#filterBtn{display:none}
+/* Telefoon: de pagina scrolt niet; kaart vult het scherm, info in een uitschuifpaneel */
 @media(max-width:800px){
-  html,body{height:auto}
-  body{display:block;min-height:100dvh}
-  main{display:block}
-  #map{height:55dvh;min-height:320px;margin-bottom:.6rem}
-  aside{overflow:visible}
-  .pane{overflow:visible}
+  body{overflow:hidden;overscroll-behavior:none}
+  input,select,textarea{font-size:16px} /* voorkomt inzoomen op iPhone */
+  .btn,input:not([type=checkbox]),select{min-height:44px}
+  header{position:relative;z-index:10;padding:.4rem .6rem;gap:.4rem}
+  h1{position:absolute;left:-9999px}
+  .logo img{height:36px}
+  body.admin #subBtn{display:none}
+  #badge{position:absolute;top:calc(100% + 8px);left:8px;box-shadow:0 2px 6px #0002} /* zwevend op de kaart */
+  .bar{gap:.4rem}
+  .bar input[type=search]{min-width:0;flex:1 1 60%}
+  #filterBtn{display:inline-block}
+  header:not(.filters) .bar>:not(#q):not(#filterBtn){display:none}
+  header.filters .bar>:not(#q):not(#filterBtn){flex:1 1 45%}
+  #tagDd summary{min-width:0}
+  main{display:block;position:relative;z-index:0;padding:0;--sheet:calc(80px + env(safe-area-inset-bottom))}
+  main[data-s=half]{--sheet:65%}
+  main[data-s=full]{--sheet:100%}
+  #map{height:100%;border:0;border-radius:0}
+  .leaflet-control-zoom{display:none} /* knijpen om te zoomen */
+  .leaflet-bottom{bottom:var(--sheet)}
+  aside{position:absolute;left:0;right:0;bottom:0;height:var(--sheet);z-index:1100;border-radius:1rem 1rem 0 0;box-shadow:0 -4px 16px #0002;transition:height .2s}
+  main.drag aside{transition:none}
+  #grip{display:block;flex:none;width:100%;height:24px;border:0;background:#f8fafc;cursor:grab;touch-action:none}
+  #grip::before{content:"";display:block;width:44px;height:5px;margin:auto;border-radius:9px;background:#cbd5e1}
+  .tabs{flex:none;padding-top:0}
+  .tabs button{padding:.4rem;line-height:1.25}
+  /* video direct onder de titel, zodat hij in het halve paneel helemaal zichtbaar is */
+  #pane-details{display:flex;flex-direction:column}
+  #pane-details>*{flex:none;order:2}
+  #pane-details>:nth-child(-n+2){order:0}
+  #pane-details>.vid{order:1;margin-top:.5rem}
+  .pane{overscroll-behavior:contain;padding:.8rem 1rem calc(1rem + env(safe-area-inset-bottom))}
+  #adminBar{padding:.3rem .6rem calc(.3rem + env(safe-area-inset-bottom));justify-content:center}
+  #adminBar>span:first-child{display:none}
+  #toasts{left:1rem;bottom:auto;top:.6rem;max-width:none}
 }
 </style>
 </head>
@@ -94,6 +124,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
   <button class="btn" id="adminBtn">Beheer</button>
   <div class="bar">
     <input type="search" id="q" aria-label="Zoek wandelingen" placeholder="Zoek op titel, omgeving, omschrijving of tag…">
+    <button type="button" class="btn" id="filterBtn" aria-expanded="false">Filters</button>
     <select id="dist" aria-label="Filter op afstand">
       <option value="all">Alle afstanden</option><option value="short">Kort (&lt; 7 km)</option>
       <option value="medium">Middel (7–14 km)</option><option value="long">Lang (&gt; 14 km)</option>
@@ -108,6 +139,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 <main>
   <div id="map" role="application" aria-label="Kaart met startpunten"></div>
   <aside>
+    <button type="button" id="grip" aria-label="Paneel groter of kleiner"></button>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-details">Route-details</button>
       <button role="tab" id="tab-list">Alle wandelingen</button>
@@ -294,6 +326,37 @@ async function createCloud() {
 // ============ State ============
 let walks = [], selectedId = null, isAdmin = false, store = local, cloud = null, pendingDelete = null, fitted = false, shown = "", draftM = null, dirty = false;
 
+// ============ Telefoon: uitschuifpaneel ============
+const mobile = matchMedia("(max-width:800px)"), main = document.querySelector("main");
+const setSheet = s => { main.dataset.s = s; };
+// Hoeveel van de kaart het paneel bedekt (bij "full" rekenen we met half)
+const covered = () => !mobile.matches ? 0 : main.dataset.s === "peek" ? 80 : $("map").clientHeight * .65;
+// Zet een punt midden in het zichtbare deel van de kaart
+function focusOn(c, z = map.getZoom()) {
+  map.setView(c, z, { animate: false });
+  if (covered()) map.panBy([0, covered() / 2], { animate: false });
+}
+setSheet("peek");
+let dragY = null, dragH = 0, moved = false;
+$("grip").addEventListener("pointerdown", e => {
+  dragY = e.clientY; dragH = document.querySelector("aside").offsetHeight; moved = false;
+  $("grip").setPointerCapture(e.pointerId); main.classList.add("drag");
+});
+$("grip").addEventListener("pointermove", e => {
+  if (dragY === null) return;
+  if (Math.abs(e.clientY - dragY) > 6) moved = true;
+  if (moved) main.style.setProperty("--sheet", Math.max(80, Math.min(main.clientHeight, dragH + dragY - e.clientY)) + "px");
+});
+function endDrag() {
+  if (dragY === null) return; dragY = null; main.classList.remove("drag");
+  if (!moved) return;
+  const r = document.querySelector("aside").offsetHeight / main.clientHeight;
+  main.style.removeProperty("--sheet"); setSheet(r < .35 ? "peek" : r < .8 ? "half" : "full");
+}
+["pointerup", "pointercancel"].forEach(t => $("grip").addEventListener(t, endDrag));
+$("grip").onclick = () => { if (!moved) setSheet({ peek: "half", half: "full", full: "peek" }[main.dataset.s]); moved = false; };
+$("filterBtn").onclick = () => $("filterBtn").setAttribute("aria-expanded", document.querySelector("header").classList.toggle("filters"));
+
 // ============ Kaart ============
 const map = L.map("map").setView([52.18, 5.55], 8);
 const brt = L.tileLayer("https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png", { minZoom: 6, maxZoom: 19, attribution: '&copy; <a href="https://www.kadaster.nl">Kadaster</a> / PDOK' }).addTo(map);
@@ -317,15 +380,15 @@ function syncMarkers() {
     let m = markers.get(w.id);
     if (!m) { m = L.marker(w.startCoords, { icon: pin(w, false), keyboard: true }).on("click", () => select(w.id, true)); markers.set(w.id, m); group.addLayer(m); }
     const yt = ytId(w.youtubeUrl);
-    m.setLatLng(w.startCoords).setIcon(pin(w, w.id === selectedId))
-      .bindTooltip(`${yt ? `<img class="th" src="https://i.ytimg.com/vi/${yt}/mqdefault.jpg" alt="">` : ""}<strong>${esc(w.title)}</strong><br>${w.distanceKm} km${w.rating ? " • " + w.rating + "/5 paaltjes" : ""}`, { direction: "top", offset: [0, -28] });
+    m.setLatLng(w.startCoords).setIcon(pin(w, w.id === selectedId));
+    if (!matchMedia("(hover:none)").matches) m.bindTooltip(`${yt ? `<img class="th" src="https://i.ytimg.com/vi/${yt}/mqdefault.jpg" alt="">` : ""}<strong>${esc(w.title)}</strong><br>${w.distanceKm} km${w.rating ? " • " + w.rating + "/5 paaltjes" : ""}`, { direction: "top", offset: [0, -28] });
     m.getElement()?.setAttribute("aria-label", `${w.title}, ${w.distanceKm} km`);
   }
 }
 function fitAll() {
   const c = filtered().map(w => w.startCoords);
-  if (!c.length) map.setView([52.18, 5.55], 8); else if (c.length === 1) map.setView(c[0], 13);
-  else map.fitBounds(L.latLngBounds(c), { padding: [45, 45], maxZoom: 13 });
+  if (!c.length) focusOn([52.18, 5.55], 8); else if (c.length === 1) focusOn(c[0], 13);
+  else map.fitBounds(L.latLngBounds(c), { paddingTopLeft: [45, 45], paddingBottomRight: [45, 45 + covered()], maxZoom: 13 });
 }
 
 // ============ Filteren + renderen ============
@@ -341,6 +404,8 @@ function filtered() {
 }
 function refresh() {
   $("cnt").textContent = filtered().length;
+  const n = ($("dist").value !== "all") + !!$("terr").value + !!activeTags.size + $("vlog").checked;
+  $("filterBtn").textContent = n ? `Filters (${n})` : "Filters";
   syncMarkers(); renderDetails(); renderList();
 }
 function switchTab(n) {
@@ -393,7 +458,8 @@ function select(id, pan) {
   if (decodeURIComponent(location.hash.slice(1)) !== id) location.hash = id;
   refresh(); switchTab("details");
   const w = walks.find(x => x.id === id);
-  if (w && pan) map.setView(w.startCoords, Math.max(map.getZoom(), 13));
+  setSheet("half"); $("pane-details").scrollTop = 0;
+  if (w && pan) focusOn(w.startCoords, Math.max(map.getZoom(), 13));
 }
 addEventListener("hashchange", () => {
   const id = decodeURIComponent(location.hash.slice(1));
@@ -409,12 +475,12 @@ function onWalks(list) {
   const h = decodeURIComponent(location.hash.slice(1));
   if (!selectedId && walks.some(w => w.id === h)) selectedId = h;
   refresh();
-  if (!fitted && walks.length) { fitted = true; const s = walks.find(w => w.id === selectedId); s ? map.setView(s.startCoords, 13) : fitAll(); }
+  if (!fitted && walks.length) { fitted = true; const s = walks.find(w => w.id === selectedId); if (s) { setSheet("half"); focusOn(s.startCoords, 13); } else fitAll(); }
 }
 
 // ============ Beheer ============
 function setAdmin(on) {
-  isAdmin = on; $("badge").hidden = !on; $("adminBar").hidden = !on; $("addBtn").hidden = !on;
+  isAdmin = on; document.body.classList.toggle("admin", on); $("badge").hidden = !on; $("adminBar").hidden = !on; $("addBtn").hidden = !on;
   $("adminBtn").textContent = on ? (cloud ? "Uitloggen" : "Beheer sluiten") : (cloud ? "Inloggen" : "Beheer");
   if (!on) removeDraft();
   switchTab(on ? (document.querySelector(".tabs .on")?.id.slice(4) || "details") : "details");
@@ -444,7 +510,7 @@ function draft(lat, lng) {
 function removeDraft() { if (draftM) { draftM.remove(); draftM = null; } }
 function setCoords(lat, lng, zoom) {
   f.lat.value = (+lat).toFixed(5); f.lng.value = (+lng).toFixed(5); draft(lat, lng);
-  zoom ? map.setView([lat, lng], zoom) : map.panTo([lat, lng]);
+  focusOn([lat, lng], zoom || map.getZoom());
 }
 function openForm(w = null, lat = null, lng = null) {
   dirty = false;
@@ -457,18 +523,19 @@ function openForm(w = null, lat = null, lng = null) {
   f.lng.value = w ? w.startCoords[1] : lng !== null ? lng.toFixed(5) : "";
   $("delBtn").hidden = !w;
   if (w) draft(...w.startCoords); else if (lat !== null) draft(lat, lng); else removeDraft();
-  switchTab("form");
+  switchTab("form"); setSheet("half");
+  if (w) focusOn(w.startCoords); else if (lat !== null) focusOn([lat, lng]);
 }
 $("closeForm").onclick = () => { if (!discardOk()) return; dirty = false; $("f_id").value = ""; $("pane-form").reset(); removeDraft(); switchTab("details"); };
 ["lat", "lng"].forEach(k => f[k].addEventListener("input", () => {
   const la = parseFloat(f.lat.value), ln = parseFloat(f.lng.value);
-  if (isFinite(la) && isFinite(ln)) { draft(la, ln); map.panTo([la, ln]); }
+  if (isFinite(la) && isFinite(ln)) { draft(la, ln); focusOn([la, ln]); }
 }));
 map.on("click", e => {
   if (!isAdmin) return;
   if (!$("pane-form").hidden) { setCoords(e.latlng.lat, e.latlng.lng); dirty = true; }
   else if (dirty) { // terug naar de openstaande invoer, niets overschrijven
-    switchTab("form"); if (f.lat.value && f.lng.value) draft(+f.lat.value, +f.lng.value);
+    switchTab("form"); setSheet("half"); if (f.lat.value && f.lng.value) draft(+f.lat.value, +f.lng.value);
     toast("Je invoer staat er nog. Klik opnieuw om het startpunt te verplaatsen.");
   } else openForm(null, e.latlng.lat, e.latlng.lng);
 });
@@ -544,17 +611,17 @@ $("impFile").addEventListener("change", async e => {
 let zoomTimer;
 $("q").addEventListener("input", () => {
   refresh();
-  if ($("pane-form").hidden) switchTab("list"); // open invoerformulier niet wegklikken
+  if ($("pane-form").hidden) { switchTab("list"); setSheet("full"); } // open invoerformulier niet wegklikken
   clearTimeout(zoomTimer); zoomTimer = setTimeout(fitAll, 400);
 });
 $("q").addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
   e.preventDefault(); clearTimeout(zoomTimer);
-  const hits = filtered(); if (hits.length === 1) select(hits[0].id, true); else fitAll();
+  const hits = filtered(); if (hits.length === 1) select(hits[0].id, true); else { setSheet("half"); fitAll(); }
   e.target.blur(); // sluit het toetsenbord op de telefoon
 });
 $("fitBtn").onclick = fitAll;
-["details", "list", "form"].forEach(t => $("tab-" + t).onclick = () => switchTab(t));
+["details", "list", "form"].forEach(t => $("tab-" + t).onclick = () => { switchTab(t); if (main.dataset.s === "peek") setSheet("half"); });
 
 // ============ Start ============
 async function init() {
