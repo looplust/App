@@ -72,6 +72,22 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 .yt{background:#dc2626;border-color:#dc2626;color:#fff}.yt:hover{background:#b91c1c}
 .posts svg{height:1.3em;width:.65em;vertical-align:middle}
 .th{display:block;width:160px;border-radius:.4rem;margin-bottom:.3rem}
+#stats{max-width:44rem;width:calc(100% - 1rem);max-height:92dvh;padding:1rem;overflow:auto}
+.st-head{display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.st-head select{width:auto;margin-left:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.2rem,1fr));gap:.5rem;margin:.8rem 0}
+.tile{border:1px solid var(--bd);border-radius:.75rem;padding:.5rem;overflow-wrap:anywhere;hyphens:auto}
+.tile b{display:block;font-size:1.6rem;line-height:1.2}.tile span{font-size:.75rem;color:var(--mu)}
+.chart{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid var(--bd)}
+.chart i{flex:1;max-width:28px;height:100%;display:flex;align-items:flex-end;cursor:pointer}
+.chart i::after{content:"";width:100%;height:var(--h);background:var(--g);border-radius:4px 4px 0 0}
+.chart i:hover::after{background:var(--g2)}
+.axis{display:flex;justify-content:space-between}
+#stats table{width:100%;border-collapse:collapse;font-size:.85rem}
+#stats th{text-align:left;color:var(--mu);font-weight:600}
+#stats td,#stats th{padding:.35rem .3rem;border-bottom:1px solid var(--bd)}
+#stats td.n,#stats th.n{text-align:right;width:3.6rem;font-variant-numeric:tabular-nums}
+.meter{height:6px;border-radius:0 4px 4px 0;background:var(--g);margin-top:.2rem}
 #grip,#filterBtn{display:none}
 /* Telefoon: de pagina scrolt niet; kaart vult het scherm, info in een uitschuifpaneel */
 @media(max-width:800px){
@@ -113,7 +129,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
   #pane-details>.vid{order:1;margin-top:.5rem}
   .pane{overscroll-behavior:contain;padding:.8rem 1rem calc(1rem + env(safe-area-inset-bottom))}
   #adminBar{padding:.3rem .6rem calc(.3rem + env(safe-area-inset-bottom));justify-content:center}
-  #adminBar>span:first-child{display:none}
+  #adminBar>span:first-child,#adminBar .long{display:none}
   #toasts{left:1rem;bottom:auto;top:.6rem;max-width:none}
 }
 </style>
@@ -184,8 +200,9 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 <div id="adminBar" class="row" hidden>
   <span>Beheer actief: klik op de kaart om een startpunt te plaatsen.</span>
   <span>
-    <button class="btn" id="impBtn">Importeer JSON</button><input type="file" id="impFile" accept=".json,application/json" hidden>
-    <button class="btn" id="exportBtn">Exporteer JSON</button>
+    <button class="btn" id="statsBtn" hidden>Statistieken</button>
+    <button class="btn" id="impBtn">Importeer<span class="long"> JSON</span></button><input type="file" id="impFile" accept=".json,application/json" hidden>
+    <button class="btn" id="exportBtn">Exporteer<span class="long"> JSON</span></button>
   </span>
 </div>
 
@@ -205,6 +222,18 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
     <p id="overwriteText"></p>
     <div class="row"><button class="btn" value="no">Annuleren</button><button class="btn" value="new">Alleen nieuwe</button><button class="btn dng" value="all">Overschrijven</button></div>
   </form>
+</dialog>
+
+<dialog id="stats" aria-labelledby="sTitle">
+  <div class="st-head">
+    <h2 id="sTitle">Statistieken</h2>
+    <select id="period" aria-label="Periode">
+      <option value="7">Laatste 7 dagen</option><option value="30" selected>Laatste 30 dagen</option>
+      <option value="365">Laatste jaar</option><option value="0">Alles</option>
+    </select>
+    <button type="button" class="btn" id="sClose">Sluiten</button>
+  </div>
+  <div id="sBody"></div>
 </dialog>
 
 <dialog id="login" aria-labelledby="lTitle">
@@ -322,6 +351,8 @@ async function createCloud() {
     subscribe: (cb, onErr) => F.onSnapshot(col, s => cb(s.docs.map(d => ({ ...d.data(), id: d.id }))), onErr),
     save: w => F.setDoc(F.doc(col, w.id), { ...w, updatedAt: Date.now() }),
     remove: id => F.deleteDoc(F.doc(col, id)),
+    hit: (id, visitor) => F.setDoc(F.doc(db, "stats", id), { views: F.increment(1), visitors: F.increment(visitor) }, { merge: true }),
+    stats: from => F.getDocs(F.query(F.collection(db, "stats"), F.where(F.documentId(), ">=", from))).then(s => s.docs.map(d => ({ ...d.data(), id: d.id }))),
     onAuth: cb => A.onAuthStateChanged(auth, cb),
     login: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
     logout: () => A.signOut(auth)
@@ -428,6 +459,7 @@ function renderDetails() {
   const w = walks.find(x => x.id === selectedId), el = $("pane-details");
   const key = [selectedId, w?.updatedAt, isAdmin, walks.length > 0].join("|");
   if (key === shown) return; shown = key;
+  if (w && !isAdmin) trackWalk(w.id);
   if (!w) {
     el.innerHTML = `<div class="empty"><h2>${walks.length ? "Kies een startpunt op de kaart" : "Nog geen wandelingen"}</h2><p>${walks.length ? "Klik op een pin voor details, route-info en een eventuele vlog." : isAdmin ? "Klik op de kaart of op '+ Wandeling' om een startpunt toe te voegen." : "Er zijn nog geen wandelingen toegevoegd."}</p></div>`;
     return;
@@ -440,11 +472,11 @@ function renderDetails() {
     ${w.tags.length ? `<div class="chips">${w.tags.map(t => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
     ${w.rating ? `<div class="mu">Beoordeling ${posts(w.rating)}</div>` : ""}
     ${yt ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&amp;mute=1&amp;playsinline=1&amp;rel=0" title="Vlog: ${esc(w.title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
-      <div class="row"><a href="${esc(w.youtubeUrl)}" target="_blank" rel="noopener">Open op YouTube</a><a class="btn yt" href="${sub}" target="_blank" rel="noopener">▶ Abonneer</a></div>`
-      : w.youtubeUrl ? `<a class="btn" href="${esc(w.youtubeUrl)}" target="_blank" rel="noopener">Bekijk vlog op YouTube</a>` : ""}
+      <div class="row"><a data-track="yt" href="${esc(w.youtubeUrl)}" target="_blank" rel="noopener">Open op YouTube</a><a class="btn yt" href="${sub}" target="_blank" rel="noopener">▶ Abonneer</a></div>`
+      : w.youtubeUrl ? `<a class="btn" data-track="yt" href="${esc(w.youtubeUrl)}" target="_blank" rel="noopener">Bekijk vlog op YouTube</a>` : ""}
     <p class="sum">${esc(w.summary) || "Geen beschrijving."}</p>
     <div class="acts">
-      ${w.routeUrl ? `<a class="btn pri" href="${esc(w.routeUrl)}" target="_blank" rel="noopener">Bekijk route-info</a>` : ""}
+      ${w.routeUrl ? `<a class="btn pri" data-track="route" href="${esc(w.routeUrl)}" target="_blank" rel="noopener">Bekijk route-info</a>` : ""}
       <a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=${la},${ln}" target="_blank" rel="noopener">Navigeer naar startpunt</a>
     </div>`;
   $("editBtn")?.addEventListener("click", () => { if (discardOk()) openForm(w); });
@@ -487,7 +519,7 @@ function onWalks(list) {
 
 // ============ Beheer ============
 function setAdmin(on) {
-  isAdmin = on; document.body.classList.toggle("admin", on); $("badge").hidden = !on; $("adminBar").hidden = !on; $("addBtn").hidden = !on;
+  isAdmin = on; document.body.classList.toggle("admin", on); $("badge").hidden = !on; $("adminBar").hidden = !on; $("statsBtn").hidden = !cloud; if (!on) $("stats").close(); $("addBtn").hidden = !on;
   $("adminBtn").textContent = on ? (cloud ? "Uitloggen" : "Beheer sluiten") : (cloud ? "Inloggen" : "Beheer");
   if (!on) removeDraft();
   switchTab(on ? (document.querySelector(".tabs .on")?.id.slice(4) || "details") : "details");
@@ -612,6 +644,91 @@ $("impFile").addEventListener("change", async e => {
   } catch (err) { console.error(err); toast("Import mislukt. Controleer het bestand en je login.", "error"); }
 });
 
+// ============ Statistieken: anonieme tellers per dag (geen cookies, geen persoonsgegevens) ============
+// Documenten in "stats": "2026-12-13" (hele app), "2026-12-13_<wandeling-id>" (geopend)
+// en "2026-12-13_<wandeling-id>~route" of "~yt" (kliks)
+const OWNER = "wandelkaart.beheerder", VISIT = "wandelkaart.bezoek";
+const flag = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+let decide; const counting = new Promise(r => decide = r); // pas tellen als bekend is of dit de beheerder is
+const seenWalks = new Set();
+function startCounting(user) {
+  if (user) flag.set(OWNER, "1"); // dit apparaat telt voortaan niet mee
+  if (!decide) return;
+  const ok = !user && !flag.get(OWNER) && !["", "localhost", "127.0.0.1"].includes(location.hostname);
+  decide(ok); decide = null;
+  if (!ok) return;
+  const day = today(), isNew = flag.get(VISIT) !== day;
+  cloud.hit(day, isNew ? 1 : 0).then(() => flag.set(VISIT, day)).catch(console.warn);
+}
+async function trackWalk(id) {
+  if (!cloud || seenWalks.has(id)) return;
+  seenWalks.add(id);
+  if (await counting && !isAdmin) cloud.hit(today() + "_" + id, 0).catch(console.warn);
+}
+
+async function trackClick(e) {
+  const a = e.target.closest("[data-track]"), id = selectedId;
+  if (!a || !cloud || !id || e.button > 1) return; // rechtermuisknop telt niet
+  if (await counting && !isAdmin) cloud.hit(`${today()}_${id}~${a.dataset.track}`, 0).catch(console.warn);
+}
+["click", "auxclick"].forEach(t => $("pane-details").addEventListener(t, trackClick));
+
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("sv-SE"); };
+const nr = n => n.toLocaleString("nl-NL");
+async function showStats() {
+  const n = +$("period").value, from = n ? daysAgo(n - 1) : "0", el = $("sBody");
+  el.innerHTML = '<p class="mu">Laden…</p>';
+  let docs;
+  try { docs = await cloud.stats(from); }
+  catch (err) { console.error(err); el.innerHTML = '<p class="err">Statistieken laden mislukt. Staat de regel voor "stats" in Firestore?</p>'; return; }
+  const days = new Map(), per = { open: new Map(), route: new Map(), yt: new Map() };
+  for (const d of docs) {
+    const day = d.id.slice(0, 10), [id, kind = "open"] = d.id.slice(11).split("~");
+    if (!id) days.set(day, d);
+    else per[kind]?.set(id, (per[kind].get(id) || 0) + (d.views || 0));
+  }
+  const sum = k => [...days.values()].reduce((t, d) => t + (d[k] || 0), 0);
+  const total = m => [...m.values()].reduce((a, b) => a + b, 0);
+
+  // Grafiek: per dag, bij lange periodes per maand (lege dagen tellen als 0)
+  const byMonth = !n || n > 31, buckets = new Map();
+  const first = n ? from : [...days.keys()].sort()[0] || today();
+  for (const d = new Date(first + "T12:00:00"); d.toLocaleDateString("sv-SE") <= today(); d.setDate(d.getDate() + 1)) {
+    const day = d.toLocaleDateString("sv-SE"), k = byMonth ? day.slice(0, 7) : day;
+    buckets.set(k, (buckets.get(k) || 0) + (days.get(day)?.views || 0));
+  }
+  const label = k => new Date((byMonth ? k + "-01" : k) + "T12:00:00").toLocaleDateString("nl-NL", byMonth ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" });
+  const max = Math.max(1, ...buckets.values()), keys = [...buckets.keys()];
+
+  const kinds = ["open", "route", "yt"];
+  const rows = walks.map(w => [w.title, ...kinds.map(k => per[k].get(w.id) || 0)]);
+  const gone = kinds.map(k => total(new Map([...per[k]].filter(([id]) => !walks.some(w => w.id === id)))));
+  if (gone.some(Boolean)) rows.push(["Verwijderde wandelingen", ...gone]);
+  rows.sort((a, b) => b[1] - a[1]);
+  const top = Math.max(1, ...rows.map(r => r[1]));
+
+  el.innerHTML = `
+    <div class="tiles">
+      <div class="tile"><b>${nr(sum("views"))}</b><span>Paginaweergaven</span></div>
+      <div class="tile"><b>${nr(sum("visitors"))}</b><span>Bezoekers (per dag uniek)</span></div>
+      <div class="tile"><b>${nr(total(per.open))}</b><span>Wandelingen geopend</span></div>
+      <div class="tile"><b>${nr(total(per.route))}</b><span>Klikken op route-info</span></div>
+      <div class="tile"><b>${nr(total(per.yt))}</b><span>Klikken naar YouTube</span></div>
+    </div>
+    <h3>Paginaweergaven per ${byMonth ? "maand" : "dag"} (hoogste: ${nr(max)})</h3>
+    <div class="chart">${keys.map(k => `<i style="--h:${buckets.get(k) / max * 100}%" title="${label(k)}: ${nr(buckets.get(k))}"></i>`).join("")}</div>
+    <div class="axis mu"><span>${label(keys[0])}</span><span id="pick">Tik op een staaf voor het aantal</span><span>${label(keys.at(-1))}</span></div>
+    <h3>Per wandeling</h3>
+    <table><thead><tr><th>Wandeling</th><th class="n">Geopend</th><th class="n">Route</th><th class="n">YouTube</th></tr></thead><tbody>${rows.map(([t, ...v]) => `<tr><td>${esc(t)}<div class="meter" style="width:${v[0] / top * 100}%"></div></td>${v.map(x => `<td class="n">${nr(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  el.querySelector(".chart").onclick = e => { const b = e.target.closest("i"); if (b) $("pick").textContent = b.title; };
+}
+$("statsBtn").onclick = () => { $("stats").showModal(); showStats(); };
+$("period").onchange = showStats;
+$("sClose").onclick = () => $("stats").close();
+
 // ============ Filters en tabs ============
 ["dist", "terr", "vlog"].forEach(id => $(id).addEventListener("input", refresh));
 // Zoeken: toon de treffers meteen als lijst en zoom de kaart erop
@@ -638,7 +755,7 @@ async function init() {
     try {
       cloud = await createCloud(); store = cloud;
       setBadge("ok", "Live gesynchroniseerd");
-      cloud.onAuth(u => setAdmin(!!u));
+      cloud.onAuth(u => { setAdmin(!!u); startCounting(u); });
       cloud.subscribe(onWalks, err => { console.error(err); toast("Kon de wandelingen niet laden.", "error"); });
       return;
     } catch (err) { console.warn(err); cloud = null; store = local; setBadge("warn", "Firebase niet bereikbaar: alleen lokaal"); }
