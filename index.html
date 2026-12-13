@@ -84,10 +84,15 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
   body.admin #subBtn{display:none}
   #badge{position:absolute;top:calc(100% + 8px);left:8px;box-shadow:0 2px 6px #0002} /* zwevend op de kaart */
   .bar{gap:.4rem}
-  .bar input[type=search]{min-width:0;flex:1 1 60%}
+  .bar input[type=search]{min-width:0;flex:1 1 0;order:-3}
+  #filterBtn{order:-2}
+  #fitBtn{order:-1}
+  .bar .btn{padding-left:.6rem;padding-right:.6rem;white-space:nowrap}
+  .bar::after{content:"";flex-basis:100%;margin-top:-.4rem} /* geopende filters beginnen op een nieuwe regel */
+  header.filters .bar>:not(#q):not(#filterBtn):not(#fitBtn){order:1}
   #filterBtn{display:inline-block}
-  header:not(.filters) .bar>:not(#q):not(#filterBtn){display:none}
-  header.filters .bar>:not(#q):not(#filterBtn){flex:1 1 45%}
+  header:not(.filters) .bar>:not(#q):not(#filterBtn):not(#fitBtn){display:none}
+  header.filters .bar>:not(#q):not(#filterBtn):not(#fitBtn){flex:1 1 45%}
   #tagDd summary{min-width:0}
   main{display:block;position:relative;z-index:0;padding:0;--sheet:calc(80px + env(safe-area-inset-bottom))}
   main[data-s=half]{--sheet:65%}
@@ -357,6 +362,8 @@ function endDrag() {
 $("grip").onclick = () => { if (!moved) setSheet({ peek: "half", half: "full", full: "peek" }[main.dataset.s]); moved = false; };
 $("filterBtn").onclick = () => $("filterBtn").setAttribute("aria-expanded", document.querySelector("header").classList.toggle("filters"));
 
+if (mobile.matches) $("q").placeholder = "Zoeken…";
+
 // ============ Kaart ============
 const map = L.map("map").setView([52.18, 5.55], 8);
 const brt = L.tileLayer("https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png", { minZoom: 6, maxZoom: 19, attribution: '&copy; <a href="https://www.kadaster.nl">Kadaster</a> / PDOK' }).addTo(map);
@@ -620,7 +627,7 @@ $("q").addEventListener("keydown", e => {
   const hits = filtered(); if (hits.length === 1) select(hits[0].id, true); else { setSheet("half"); fitAll(); }
   e.target.blur(); // sluit het toetsenbord op de telefoon
 });
-$("fitBtn").onclick = fitAll;
+$("fitBtn").onclick = () => { if (main.dataset.s === "full") setSheet("half"); fitAll(); };
 ["details", "list", "form"].forEach(t => $("tab-" + t).onclick = () => { switchTab(t); if (main.dataset.s === "peek") setSheet("half"); });
 
 // ============ Start ============
