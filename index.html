@@ -28,9 +28,13 @@ input[type=checkbox]{width:auto}
 .bar input[type=search]{flex:1;min-width:180px}.bar select{width:auto}
 .badge{font-size:.75rem;font-weight:600;padding:.2rem .7rem;border-radius:99px;border:1px solid;text-decoration:none}
 #adminBar .btn{color:var(--g2)}
-#tagBar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;width:100%}
-#tagBar button{border:1px solid #c0d9ca;background:var(--gl);color:var(--g2);border-radius:99px;padding:.15rem .7rem;font-size:.8rem;font-weight:600;cursor:pointer}
-#tagBar button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+#tagDd{position:relative}
+#tagDd summary{list-style:none;min-width:10rem}
+#tagDd summary::-webkit-details-marker{display:none}
+#tagDd summary::after{content:" ▾"}
+#tagList{position:absolute;top:calc(100% + 4px);left:0;z-index:1500;background:#fff;border:1px solid var(--bd);border-radius:.65rem;box-shadow:0 8px 20px #0002;padding:.35rem;width:max-content;min-width:100%;max-width:min(20rem,90vw);max-height:50vh;overflow:auto}
+#tagList label{display:flex;gap:.5rem;align-items:center;padding:.3rem .45rem;border-radius:.4rem;cursor:pointer}
+#tagList label:hover{background:var(--gl)}
 .ok{background:var(--gl);color:var(--g);border-color:#c0d9ca}
 .warn{background:#fffbeb;color:#92400e;border-color:#fde68a}
 #adminBar{background:var(--g2);color:#fff;padding:.5rem 1rem;font-size:.85rem;flex-wrap:wrap}
@@ -58,7 +62,7 @@ dialog::backdrop{background:#0f172a80}
 dialog label{display:block;margin:.6rem 0;font-weight:600;font-size:.85rem}
 dialog .row{justify-content:flex-end;margin-top:1rem}
 .err{color:var(--red);min-height:1.2em;font-size:.85rem;margin:.3rem 0 0}
-#toasts{position:fixed;right:1rem;bottom:1rem;display:flex;flex-direction:column;gap:.5rem;z-index:2000;max-width:22rem}
+#toasts{position:fixed;right:1rem;bottom:4.5rem;display:flex;flex-direction:column;gap:.5rem;z-index:2000;max-width:22rem}
 .toast{padding:.6rem 1rem;border-radius:.75rem;color:#fff;background:#1e293b;box-shadow:0 4px 12px #0003;font-weight:600;font-size:.85rem}
 .toast.success{background:var(--g2)}.toast.error{background:var(--red)}
 .draft{width:20px;height:20px;border-radius:50%;background:var(--g);border:2px solid #fff}
@@ -83,7 +87,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 <header>
   <a class="logo" href="https://looplust.eu" target="_blank" rel="noopener"><img src="logo.webp" alt="Looplust" height="40"></a>
   <h1>Wandelkaart</h1>
-  <span class="badge warn" id="badge">Laden…</span>
+  <span class="badge warn" id="badge" hidden>Laden…</span>
   <span style="flex:1"></span>
   <a class="btn yt" id="subBtn" target="_blank" rel="noopener">▶ Abonneer</a>
   <button class="btn pri" id="addBtn" hidden>+ Wandeling</button>
@@ -95,19 +99,11 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
       <option value="medium">Middel (7–14 km)</option><option value="long">Lang (&gt; 14 km)</option>
     </select>
     <select id="terr" aria-label="Filter op omgeving" hidden><option value="">Alle omgevingen</option></select>
+    <details id="tagDd" hidden><summary class="btn" id="tagSum">Alle tags</summary><div id="tagList" role="group" aria-label="Filter op tags"></div></details>
     <label><input type="checkbox" id="vlog"> Met vlog</label>
     <button class="btn" id="fitBtn">Toon alle (<span id="cnt">0</span>)</button>
   </div>
-  <div id="tagBar" role="group" aria-label="Filter op tags" hidden></div>
 </header>
-
-<div id="adminBar" class="row" hidden>
-  <span>Beheer actief: klik op de kaart om een startpunt te plaatsen.</span>
-  <span>
-    <button class="btn" id="impBtn">Importeer JSON</button><input type="file" id="impFile" accept=".json,application/json" hidden>
-    <button class="btn" id="exportBtn">Exporteer JSON</button>
-  </span>
-</div>
 
 <main>
   <div id="map" role="application" aria-label="Kaart met startpunten"></div>
@@ -147,6 +143,14 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
     </form>
   </aside>
 </main>
+
+<div id="adminBar" class="row" hidden>
+  <span>Beheer actief: klik op de kaart om een startpunt te plaatsen.</span>
+  <span>
+    <button class="btn" id="impBtn">Importeer JSON</button><input type="file" id="impFile" accept=".json,application/json" hidden>
+    <button class="btn" id="exportBtn">Exporteer JSON</button>
+  </span>
+</div>
 
 <div id="toasts" role="status" aria-live="polite"></div>
 
@@ -246,17 +250,22 @@ function fillTags() {
   const all = new Map();
   for (const w of walks) for (const t of w.tags) if (!all.has(norm(t))) all.set(norm(t), t);
   for (const k of activeTags) if (!all.has(k)) activeTags.delete(k);
-  const bar = $("tagBar");
-  bar.innerHTML = '<span class="mu">Tags:</span>' + [...all].sort((a, b) => a[1].localeCompare(b[1], "nl"))
-    .map(([k, t]) => `<button type="button" data-tag="${esc(k)}" aria-pressed="${activeTags.has(k)}">${esc(t)}</button>`).join("");
-  bar.hidden = !all.size;
+  $("tagList").innerHTML = [...all].sort((a, b) => a[1].localeCompare(b[1], "nl"))
+    .map(([k, t]) => `<label><input type="checkbox" value="${esc(k)}"${activeTags.has(k) ? " checked" : ""}> ${esc(t)}</label>`).join("");
+  $("tagDd").hidden = !all.size;
+  labelTags();
 }
-$("tagBar").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  const k = b.dataset.tag, on = !activeTags.has(k);
-  on ? activeTags.add(k) : activeTags.delete(k);
-  b.setAttribute("aria-pressed", on); refresh();
+function labelTags() {
+  const names = [...$("tagList").querySelectorAll("input:checked")].map(i => i.parentNode.textContent.trim());
+  $("tagSum").textContent = !names.length ? "Alle tags" : names.length === 1 ? names[0] : `${names.length} tags`;
+}
+$("tagList").addEventListener("change", e => {
+  e.target.checked ? activeTags.add(e.target.value) : activeTags.delete(e.target.value);
+  labelTags(); refresh();
 });
+// Keuzelijst sluiten bij klik erbuiten of met Escape
+document.addEventListener("click", e => { if (!$("tagDd").contains(e.target)) $("tagDd").open = false; }, true);
+$("tagDd").addEventListener("keydown", e => { if (e.key === "Escape") { $("tagDd").open = false; $("tagSum").focus(); } });
 
 // ============ Opslag-adapters (zelfde interface: subscribe / save / remove) ============
 const local = {
@@ -326,8 +335,7 @@ function filtered() {
     const k = w.distanceKm;
     if ((v && !w.youtubeUrl) || (te && w.terrain !== te)) return false;
     if ((d === "short" && k >= 7) || (d === "medium" && (k < 7 || k > 14)) || (d === "long" && k <= 14)) return false;
-    const own = w.tags.map(norm);
-    if (![...activeTags].every(t => own.includes(t))) return false;
+    if (activeTags.size && !w.tags.some(t => activeTags.has(norm(t)))) return false;
     return !q || norm(`${w.title} ${w.terrain} ${w.summary} ${w.tags.join(" ")}`).includes(q);
   });
 }
@@ -405,7 +413,7 @@ function onWalks(list) {
 
 // ============ Beheer ============
 function setAdmin(on) {
-  isAdmin = on; $("adminBar").hidden = !on; $("addBtn").hidden = !on;
+  isAdmin = on; $("badge").hidden = !on; $("adminBar").hidden = !on; $("addBtn").hidden = !on;
   $("adminBtn").textContent = on ? (cloud ? "Uitloggen" : "Beheer sluiten") : (cloud ? "Inloggen" : "Beheer");
   if (!on) removeDraft();
   switchTab(on ? (document.querySelector(".tabs .on")?.id.slice(4) || "details") : "details");
