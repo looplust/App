@@ -89,6 +89,14 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 #stats td.n,#stats th.n{text-align:right;width:3.6rem;font-variant-numeric:tabular-nums}
 .meter{height:6px;border-radius:0 4px 4px 0;background:var(--g);margin-top:.2rem}
 #grip,#filterBtn{display:none}
+/* Nieuwe wandelingen: knop op de kaart, ring om de pin, label en startblok */
+#newBtn{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1000;white-space:nowrap;border:2px solid var(--c);border-radius:99px;box-shadow:0 3px 10px #0003;color:var(--g2)}
+.ring{position:absolute;left:50%;top:37.5%;width:60%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 4px var(--c);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.ring{animation:r 1.6s infinite}}
+@keyframes r{0%{box-shadow:0 0 0 0 #16bdbdee}70%,100%{box-shadow:0 0 0 12px #16bdbd00}}
+.nw{display:inline-block;background:var(--c);color:#083344;border-radius:99px;padding:0 .5rem;margin-left:.3rem;font-size:.7rem;font-weight:700}
+.nwi{display:flex;gap:.6rem;align-items:center}
+.nwi img{width:110px;flex:none;border-radius:.4rem}
 /* Telefoon: de pagina scrolt niet; kaart vult het scherm, info in een uitschuifpaneel */
 @media(max-width:800px){
   body{overflow:hidden;overscroll-behavior:none}
@@ -131,6 +139,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
   #adminBar{padding:.3rem .6rem calc(.3rem + env(safe-area-inset-bottom));justify-content:center}
   #adminBar>span:first-child,#adminBar .long{display:none}
   #toasts{left:1rem;bottom:auto;top:.6rem;max-width:none}
+  body.admin #newBtn{top:52px} /* onder de synchronisatiemelding */
 }
 </style>
 </head>
@@ -158,7 +167,7 @@ dialog .row{justify-content:flex-end;margin-top:1rem}
 </header>
 
 <main>
-  <div id="map" role="application" aria-label="Kaart met startpunten"></div>
+  <div id="map" role="application" aria-label="Kaart met startpunten"><button type="button" class="btn" id="newBtn" hidden></button></div>
   <aside>
     <button type="button" id="grip" aria-label="Paneel groter of kleiner"></button>
     <div class="tabs" role="tablist">
@@ -299,7 +308,8 @@ function normalizeWalk(r) {
     summary: s(r.summary, 4000), routeUrl: safeUrl(r.routeUrl), youtubeUrl: safeUrl(r.youtubeUrl),
     // Oude wandelingen zonder tags: de vroegere "gemaakt door"-waarde wordt de eerste tag
     tags: parseTags(r.tags ?? r.routeBy), rating: Math.min(5, Math.max(0, parseInt(r.rating) || 0)),
-    updatedAt: Number(r.updatedAt) || 0
+    updatedAt: Number(r.updatedAt) || 0,
+    addedAt: Number(r.addedAt) || 0 // moment van eerste keer opslaan
   };
 }
 
@@ -362,6 +372,12 @@ async function createCloud() {
 // ============ State ============
 let walks = [], selectedId = null, isAdmin = false, store = local, cloud = null, pendingDelete = null, fitted = false, shown = "", draftM = null, dirty = false;
 
+// ============ Nieuwe wandelingen ============
+const NEW_DAYS = 21; // zo lang blijft een wandeling "nieuw"
+const isFresh = w => w.addedAt > Date.now() - NEW_DAYS * 864e5;
+const freshWalks = () => walks.filter(isFresh).sort((a, b) => b.addedAt - a.addedAt);
+let onlyNew = false;
+
 // ============ Telefoon: uitschuifpaneel ============
 const mobile = matchMedia("(max-width:800px)"), main = document.querySelector("main");
 const setSheet = s => { main.dataset.s = s; };
@@ -408,7 +424,7 @@ function pin(w, sel) {
   const mid = w.youtubeUrl ? '<path d="M10 6.8v4.4l3.8-2.2z" fill="#fff" stroke="none"/>' : '<circle cx="12" cy="9" r="2.6" fill="#fff" stroke="none"/>';
   return L.divIcon({
     className: "", iconSize: [s, s], iconAnchor: [s / 2, s],
-    html: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}" stroke="#fff" stroke-width="1.8"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.3 7 13 7 13s7-7.7 7-13c0-3.9-3.1-7-7-7z"/>${mid}</svg>`
+    html: `${isFresh(w) ? '<i class="ring"></i>' : ""}<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}" stroke="#fff" stroke-width="1.8"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.3 7 13 7 13s7-7.7 7-13c0-3.9-3.1-7-7-7z"/>${mid}</svg>`
   });
 }
 function syncMarkers() {
@@ -420,7 +436,7 @@ function syncMarkers() {
     const yt = ytId(w.youtubeUrl);
     m.setLatLng(w.startCoords).setIcon(pin(w, w.id === selectedId));
     if (!matchMedia("(hover:none)").matches) m.bindTooltip(`${yt ? `<img class="th" src="https://i.ytimg.com/vi/${yt}/mqdefault.jpg" alt="">` : ""}<strong>${esc(w.title)}</strong><br>${w.distanceKm} km${w.rating ? " • " + w.rating + "/5 paaltjes" : ""}`, { direction: "top", offset: [0, -28] });
-    m.getElement()?.setAttribute("aria-label", `${w.title}, ${w.distanceKm} km`);
+    m.getElement()?.setAttribute("aria-label", `${w.title}, ${w.distanceKm} km${isFresh(w) ? ", nieuw" : ""}`);
   }
 }
 function fitAll() {
@@ -434,6 +450,7 @@ function filtered() {
   const q = norm($("q").value.trim()), d = $("dist").value, te = $("terr").value, v = $("vlog").checked;
   return walks.filter(w => {
     const k = w.distanceKm;
+    if (onlyNew && !isFresh(w)) return false;
     if ((v && !w.youtubeUrl) || (te && w.terrain !== te)) return false;
     if ((d === "short" && k >= 7) || (d === "medium" && (k < 7 || k > 14)) || (d === "long" && k <= 14)) return false;
     if (activeTags.size && !w.tags.some(t => activeTags.has(norm(t)))) return false;
@@ -441,6 +458,10 @@ function filtered() {
   });
 }
 function refresh() {
+  const fresh = freshWalks().length;
+  if (!fresh) onlyNew = false;
+  $("newBtn").hidden = !fresh;
+  $("newBtn").textContent = onlyNew ? "✕ Toon alle wandelingen" : `✨ ${fresh} nieuwe ${fresh === 1 ? "wandeling" : "wandelingen"}`;
   $("cnt").textContent = filtered().length;
   const n = ($("dist").value !== "all") + !!$("terr").value + !!activeTags.size + $("vlog").checked;
   $("filterBtn").textContent = n ? `Filters (${n})` : "Filters";
@@ -457,9 +478,17 @@ function switchTab(n) {
 // Het detailpaneel wordt alleen opnieuw opgebouwd als er echt iets verandert (video blijft doorspelen)
 function renderDetails() {
   const w = walks.find(x => x.id === selectedId), el = $("pane-details");
-  const key = [selectedId, w?.updatedAt, isAdmin, walks.length > 0].join("|");
+  const news = w ? [] : freshWalks().slice(0, 3);
+  const key = [selectedId, w?.updatedAt, isAdmin, walks.length > 0, ...news.map(n => n.id + n.updatedAt)].join("|");
   if (key === shown) return; shown = key;
   if (w && !isAdmin) trackWalk(w.id);
+  if (!w && news.length) {
+    el.innerHTML = `<div><h2>Nieuw op Looplust</h2><p class="mu">Kies een wandeling hieronder of een pin op de kaart.</p>${news.map(n => {
+      const v = ytId(n.youtubeUrl);
+      return `<button type="button" class="item nwi" data-id="${esc(n.id)}">${v ? `<img src="https://i.ytimg.com/vi/${v}/mqdefault.jpg" alt="">` : ""}<span><strong>${esc(n.title)}</strong><br><small>${n.distanceKm} km${n.terrain ? " • " + esc(n.terrain) : ""}</small></span></button>`;
+    }).join("")}</div>`;
+    return;
+  }
   if (!w) {
     el.innerHTML = `<div class="empty"><h2>${walks.length ? "Kies een startpunt op de kaart" : "Nog geen wandelingen"}</h2><p>${walks.length ? "Klik op een pin voor details, route-info en een eventuele vlog." : isAdmin ? "Klik op de kaart of op '+ Wandeling' om een startpunt toe te voegen." : "Er zijn nog geen wandelingen toegevoegd."}</p></div>`;
     return;
@@ -483,14 +512,27 @@ function renderDetails() {
 }
 function renderList() {
   const list = filtered(), q = $("q").value.trim();
+  if (onlyNew) list.sort((a, b) => b.addedAt - a.addedAt);
   const head = q && walks.length ? `<div class="mu" role="status">${list.length} van ${walks.length} wandelingen voor "${esc(q)}"</div>` : "";
   $("pane-list").innerHTML = head + (list.length ? list.map(w => `
     <button type="button" class="item ${w.id === selectedId ? "on" : ""}" data-id="${esc(w.id)}">
-      <strong>${esc(w.title)}</strong>${w.youtubeUrl ? " ▶" : ""}<br>
+      <strong>${esc(w.title)}</strong>${w.youtubeUrl ? " ▶" : ""}${isFresh(w) ? '<span class="nw">Nieuw</span>' : ""}<br>
       <small>${w.distanceKm} km${w.duration ? " • " + esc(w.duration) : ""}${w.terrain ? " • " + esc(w.terrain) : ""}${w.rating ? " • " + posts(w.rating) : ""}</small>
     </button>`).join("") : `<div class="empty">${walks.length ? "Geen wandelingen met deze filters." : "Nog geen wandelingen toegevoegd."}</div>`);
 }
-$("pane-list").addEventListener("click", e => { const b = e.target.closest(".item"); if (b) select(b.dataset.id, true); });
+["pane-list", "pane-details"].forEach(p => $(p).addEventListener("click", e => { const b = e.target.closest(".item"); if (b) select(b.dataset.id, true); }));
+
+L.DomEvent.disableClickPropagation($("newBtn")); // klik niet doorgeven aan de kaart
+$("newBtn").onclick = () => {
+  onlyNew = !onlyNew;
+  if (onlyNew) { // andere filters leegmaken, zodat het aantal klopt
+    $("q").value = ""; $("dist").value = "all"; $("terr").value = ""; $("vlog").checked = false;
+    activeTags.clear(); fillTags();
+  }
+  refresh();
+  if ($("pane-form").hidden) { switchTab("list"); setSheet("half"); }
+  fitAll();
+};
 
 function select(id, pan) {
   selectedId = id; removeDraft();
@@ -594,10 +636,12 @@ $("loc").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDe
 
 $("pane-form").addEventListener("submit", async e => {
   e.preventDefault();
+  const old = walks.find(x => x.id === $("f_id").value);
   const w = normalizeWalk({
     id: $("f_id").value || crypto.randomUUID(), title: f.title.value, startCoords: [f.lat.value, f.lng.value],
     distanceKm: f.km.value, duration: f.dur.value, terrain: f.terrain.value, walkedDate: f.date.value,
-    summary: f.summary.value, routeUrl: f.route.value, youtubeUrl: f.yt.value, rating: f.rating.value, tags: f.tags.value, updatedAt: Date.now()
+    summary: f.summary.value, routeUrl: f.route.value, youtubeUrl: f.yt.value, rating: f.rating.value, tags: f.tags.value, updatedAt: Date.now(),
+    addedAt: old ? old.addedAt : Date.now() // bewerken maakt een wandeling niet opnieuw "nieuw"
   });
   if (!w) return toast("Controleer titel, coördinaten en afstand.", "error");
   if ((f.route.value.trim() && !w.routeUrl) || (f.yt.value.trim() && !w.youtubeUrl)) return toast("Links moeten beginnen met http:// of https://.", "error");
@@ -744,7 +788,7 @@ $("q").addEventListener("keydown", e => {
   const hits = filtered(); if (hits.length === 1) select(hits[0].id, true); else { setSheet("half"); fitAll(); }
   e.target.blur(); // sluit het toetsenbord op de telefoon
 });
-$("fitBtn").onclick = () => { if (main.dataset.s === "full") setSheet("half"); fitAll(); };
+$("fitBtn").onclick = () => { if (onlyNew) { onlyNew = false; refresh(); } if (main.dataset.s === "full") setSheet("half"); fitAll(); };
 ["details", "list", "form"].forEach(t => $("tab-" + t).onclick = () => { switchTab(t); if (main.dataset.s === "peek") setSheet("half"); });
 
 // ============ Start ============
